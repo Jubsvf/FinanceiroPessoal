@@ -1,0 +1,431 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Download,
+  Pencil,
+  RotateCcw,
+  Search,
+  Trash2,
+} from 'lucide-react';
+import {
+  Language,
+  PAYMENT_METHOD_LABELS_I18N,
+  UI_TEXT,
+} from '../i18n/translations';
+import { exportTransactionsCsv } from '../services/backupService';
+import {
+  Account,
+  Category,
+  FilterState,
+  Transaction,
+  TransactionStatus,
+  TransactionType,
+} from '../types/finance';
+import {
+  formatCompetenceFullLocalized,
+  formatCompetenceShortLocalized,
+  formatISODateBR,
+} from '../utils/dates';
+import { getCategoryIcon, normalizeText } from '../utils/labels';
+import { formatCentsBRL } from '../utils/money';
+
+interface LancamentosViewProps {
+  lang: Language;
+  transactions: Transaction[];
+  accounts: Account[];
+  categories: Category[];
+  filters: FilterState;
+  availableMonths: string[];
+  onFilterChange: (patch: Partial<FilterState>) => void;
+  onResetFilters: () => void;
+  onEdit: (tx: Transaction) => void;
+  onDeleteRequest: (tx: Transaction) => void;
+  onTogglePaid: (tx: Transaction) => void;
+}
+
+export function LancamentosView({
+  lang,
+  transactions,
+  accounts,
+  categories,
+  filters,
+  availableMonths,
+  onFilterChange,
+  onResetFilters,
+  onEdit,
+  onDeleteRequest,
+  onTogglePaid,
+}: LancamentosViewProps) {
+  const t = UI_TEXT[lang].ledger;
+  const methodLabels = PAYMENT_METHOD_LABELS_I18N[lang];
+  const [sortBy, setSortBy] = useState<'date' | 'amount'>('date');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  const accountMap = useMemo(
+    () => new Map(accounts.map((a) => [a.id, a])),
+    [accounts]
+  );
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+
+  const filtered = useMemo(() => {
+    const q = normalizeText(filters.searchQuery);
+    const list = transactions.filter((tx) => {
+      if (filters.monthKey !== 'ALL' && tx.competence_month !== filters.monthKey) {
+        return false;
+      }
+      if (filters.type !== 'ALL' && tx.type !== filters.type) {
+        return false;
+      }
+      if (filters.categoryId !== 'ALL' && tx.category_id !== filters.categoryId) {
+        return false;
+      }
+      if (
+        filters.accountId !== 'ALL' &&
+        tx.account_id !== filters.accountId &&
+        tx.destination_account_id !== filters.accountId
+      ) {
+        return false;
+      }
+      if (filters.status !== 'ALL' && tx.status !== filters.status) {
+        return false;
+      }
+      if (q) {
+        const catName = tx.category_id ? (categoryMap.get(tx.category_id)?.name ?? '') : '';
+        const accName = accountMap.get(tx.account_id)?.name ?? '';
+        const destName = tx.destination_account_id
+          ? (accountMap.get(tx.destination_account_id)?.name ?? '')
+          : '';
+        const haystack = normalizeText(
+          `${tx.description} ${catName} ${accName} ${destName} ${tx.notes ?? ''}`
+        );
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+
+    list.sort((a, b) => {
+      const cmp =
+        sortBy === 'amount'
+          ? a.amount_cents - b.amount_cents
+          : a.transaction_date.localeCompare(b.transaction_date);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+
+    return list;
+  }, [transactions, filters, sortBy, sortDir, accountMap, categoryMap]);
+
+  const hasFilters =
+    filters.monthKey !== 'ALL' ||
+    filters.type !== 'ALL' ||
+    filters.categoryId !== 'ALL' ||
+    filters.accountId !== 'ALL' ||
+    filters.status !== 'ALL' ||
+    filters.searchQuery.trim().length > 0;
+
+  const handleExportCsv = () => {
+    exportTransactionsCsv(
+      filtered,
+      accounts,
+      categories,
+      filters.monthKey === 'ALL' ? 'todos' : filters.monthKey
+    );
+  };
+
+  const selectCls =
+    'h-9 px-2.5 text-xs bg-white dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-lg text-[#161B15] dark:text-[#EAF0E7] cursor-pointer';
+
+  return (
+    <div className="space-y-4">
+      {/* Filtros compactos */}
+      <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search
+              className="h-4 w-4 text-[#7C8579] dark:text-[#7A8775] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={filters.searchQuery}
+              onChange={(e) => onFilterChange({ searchQuery: e.target.value })}
+              placeholder={t.searchPlaceholder}
+              aria-label={t.searchPlaceholder}
+              className="w-full h-9 pl-9 pr-3 text-xs bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-lg text-[#161B15] dark:text-[#EAF0E7] placeholder:text-[#8A9386] dark:placeholder:text-[#6B7767] focus:bg-white dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={filtered.length === 0}
+            className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-[#23331E] dark:text-[#D5E6CE] bg-[#EEF2EC] dark:bg-[#22301E] hover:bg-[#E1E8DD] dark:hover:bg-[#2D3E28] disabled:opacity-40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {t.exportCsv}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={UI_TEXT[lang].period.labelMonth}
+            value={filters.monthKey}
+            onChange={(e) => onFilterChange({ monthKey: e.target.value })}
+            className={selectCls}
+          >
+            <option value="ALL">{t.allMonths}</option>
+            {availableMonths.map((mk) => (
+              <option key={mk} value={mk}>
+                {formatCompetenceFullLocalized(mk, lang)}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label={t.allTypes}
+            value={filters.type}
+            onChange={(e) =>
+              onFilterChange({ type: e.target.value as 'ALL' | TransactionType })
+            }
+            className={selectCls}
+          >
+            <option value="ALL">{t.allTypes}</option>
+            <option value="income">{t.incomePlural}</option>
+            <option value="expense">{t.expensePlural}</option>
+            <option value="transfer">{t.transferPlural}</option>
+          </select>
+
+          <select
+            aria-label={t.allAccounts}
+            value={filters.accountId}
+            onChange={(e) => onFilterChange({ accountId: e.target.value })}
+            className={`${selectCls} max-w-[180px]`}
+          >
+            <option value="ALL">{t.allAccounts}</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label={t.allCategories}
+            value={filters.categoryId}
+            onChange={(e) => onFilterChange({ categoryId: e.target.value })}
+            className={`${selectCls} max-w-[180px]`}
+          >
+            <option value="ALL">{t.allCategories}</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label={t.allStatuses}
+            value={filters.status}
+            onChange={(e) =>
+              onFilterChange({ status: e.target.value as 'ALL' | TransactionStatus })
+            }
+            className={selectCls}
+          >
+            <option value="ALL">{t.allStatuses}</option>
+            <option value="paid">{t.paidOpt}</option>
+            <option value="pending">{t.pendingOpt}</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (sortBy === 'date') {
+                setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+              } else {
+                setSortBy('date');
+                setSortDir('desc');
+              }
+            }}
+            className="h-9 px-2.5 text-xs text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7] cursor-pointer"
+          >
+            {t.dateSort} {sortBy === 'date' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (sortBy === 'amount') {
+                setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'));
+              } else {
+                setSortBy('amount');
+                setSortDir('desc');
+              }
+            }}
+            className="h-9 px-2.5 text-xs text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7] cursor-pointer"
+          >
+            {t.amountSort} {sortBy === 'amount' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
+          </button>
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="inline-flex items-center gap-1 h-9 px-2.5 text-xs font-medium text-[#3F5A36] dark:text-[#86C976] hover:underline cursor-pointer ml-auto"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t.clear}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Lista responsiva */}
+      <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-[#E2E5DF] dark:border-[#2A3528] flex items-center justify-between text-xs text-[#5A6357] dark:text-[#9BA896]">
+          <span className="tabular-nums">
+            {filtered.length}{' '}
+            {filtered.length === 1 ? t.singleCount : t.pluralCount}
+          </span>
+        </div>
+
+        {filtered.length === 0 ? (
+          <div className="px-5 py-12 text-center text-sm text-[#5A6357] dark:text-[#9BA896]">
+            {t.empty}
+          </div>
+        ) : (
+          <div className="divide-y divide-[#EEF0EC] dark:divide-[#242E22]">
+            {filtered.map((tx) => {
+              const origin = accountMap.get(tx.account_id);
+              const dest = tx.destination_account_id
+                ? accountMap.get(tx.destination_account_id)
+                : undefined;
+              const cat = tx.category_id ? categoryMap.get(tx.category_id) : undefined;
+              const Icon = getCategoryIcon(cat?.icon);
+              const diffComp = tx.competence_month !== tx.transaction_date.slice(0, 7);
+
+              return (
+                <div
+                  key={tx.id}
+                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#F9FAF8] dark:hover:bg-[#1C251A] transition-colors"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {tx.type !== 'transfer' && (
+                        <Icon
+                          className="h-3.5 w-3.5 shrink-0"
+                          style={{ color: cat?.color ?? '#5A6357' }}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <p className="text-sm font-medium text-[#161B15] dark:text-[#EAF0E7] truncate">
+                        {tx.description}
+                      </p>
+                      {tx.recurrence_id && (
+                        <span className="text-[11px] text-[#5A6357] dark:text-[#9BA896]">
+                          · {t.recurring}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5A6357] dark:text-[#9BA896] tabular-nums">
+                      <span className="font-mono">
+                        {formatISODateBR(tx.transaction_date)}
+                      </span>
+                      {diffComp && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="text-[#3F5A36] dark:text-[#86C976] font-medium">
+                            {t.finances}{' '}
+                            {formatCompetenceShortLocalized(tx.competence_month, lang)}
+                          </span>
+                        </>
+                      )}
+                      <span aria-hidden="true">·</span>
+                      {tx.type === 'transfer' ? (
+                        <span className="inline-flex items-center gap-1">
+                          {origin?.name ?? 'Conta'}
+                          <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                          {dest?.name ?? 'Destino'}
+                        </span>
+                      ) : (
+                        <span>
+                          {cat?.name ?? t.noCategory} ·{' '}
+                          {origin?.name ?? 'Conta'} ·{' '}
+                          {methodLabels[tx.payment_method]}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onTogglePaid(tx)}
+                      className={`inline-flex items-center gap-1 text-xs font-medium cursor-pointer ${
+                        tx.status === 'paid'
+                          ? 'text-[#2E6F40] dark:text-[#6EE792]'
+                          : 'text-[#B45309] dark:text-[#FBBF24]'
+                      }`}
+                    >
+                      {tx.status === 'paid' ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {tx.type === 'income' ? t.received : t.paid}
+                        </>
+                      ) : (
+                        <>
+                          <Clock className="h-3.5 w-3.5" />
+                          {t.pending}
+                        </>
+                      )}
+                    </button>
+
+                    <span
+                      className={`font-mono text-sm font-semibold tabular-nums min-w-[104px] text-right ${
+                        tx.type === 'income'
+                          ? 'text-[#2E6F40] dark:text-[#6EE792]'
+                          : tx.type === 'expense'
+                            ? 'text-[#161B15] dark:text-[#EAF0E7]'
+                            : 'text-[#3F5A36] dark:text-[#86C976]'
+                      }`}
+                    >
+                      {tx.type === 'income'
+                        ? '+ '
+                        : tx.type === 'expense'
+                          ? '- '
+                          : ''}
+                      {formatCentsBRL(tx.amount_cents)}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(tx)}
+                        aria-label={`${lang === 'en' ? 'Edit' : 'Editar'} ${tx.description}`}
+                        className="p-1.5 text-[#5A6357] dark:text-[#9BA896] hover:text-[#3F5A36] dark:hover:text-[#86C976] rounded-lg cursor-pointer"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteRequest(tx)}
+                        aria-label={`${lang === 'en' ? 'Delete' : 'Excluir'} ${tx.description}`}
+                        className="p-1.5 text-[#5A6357] dark:text-[#9BA896] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

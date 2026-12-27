@@ -1,0 +1,6 @@
+{
+  "name": "FinPlan",
+  "description": "Dashboard de gestão financeira pessoal integrado diretamente ao Google Sheets para acompanhar receitas, despesas, saldo e metas em tempo real.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
