@@ -19,7 +19,12 @@ export function generateId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `id-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  // Fallback UUID v4 válido para ambientes sem crypto.randomUUID
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+    const rand = (Math.random() * 16) | 0;
+    const val = char === 'x' ? rand : (rand & 0x3) | 0x8;
+    return val.toString(16);
+  });
 }
 
 export function readLocalWorkspace(): LocalWorkspaceData {

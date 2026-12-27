@@ -33,6 +33,7 @@ import {
   Transaction,
 } from '../types/finance';
 import { formatISODateBR } from '../utils/dates';
+import { extractErrorMessage } from '../utils/errors';
 import {
   getCategoryIcon,
   getIconLabel,
@@ -161,11 +162,11 @@ export function MaisView({
       setAccInit('');
     } catch (err) {
       setAccErr(
-        err instanceof Error
-          ? err.message
-          : isEn
-            ? 'Could not create account.'
-            : 'Erro ao criar conta.'
+        extractErrorMessage(
+          err,
+          isEn ? 'Could not create account.' : 'Erro ao criar conta.',
+          lang
+        )
       );
     }
   };
@@ -189,11 +190,11 @@ export function MaisView({
       setCatName('');
     } catch (err) {
       setCatErr(
-        err instanceof Error
-          ? err.message
-          : isEn
-            ? 'Could not create category.'
-            : 'Erro ao criar categoria.'
+        extractErrorMessage(
+          err,
+          isEn ? 'Could not create category.' : 'Erro ao criar categoria.',
+          lang
+        )
       );
     }
   };
@@ -228,11 +229,11 @@ export function MaisView({
       setImportPreview(null);
     } catch (err) {
       setImportError(
-        err instanceof Error
-          ? err.message
-          : isEn
-            ? 'Import failed.'
-            : 'Falha ao importar backup.'
+        extractErrorMessage(
+          err,
+          isEn ? 'Import failed.' : 'Falha ao importar backup.',
+          lang
+        )
       );
     } finally {
       setImporting(false);
@@ -250,11 +251,13 @@ export function MaisView({
       setClearMode('transactions');
     } catch (err) {
       setClearError(
-        err instanceof Error
-          ? err.message
-          : isEn
+        extractErrorMessage(
+          err,
+          isEn
             ? 'Could not clear data.'
-            : 'Não foi possível limpar os dados.'
+            : 'Não foi possível limpar os dados.',
+          lang
+        )
       );
     } finally {
       setClearing(false);

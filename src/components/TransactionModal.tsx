@@ -25,6 +25,7 @@ import {
   isValidISODate,
   todayISO,
 } from '../utils/dates';
+import { extractErrorMessage } from '../utils/errors';
 import {
   centsToInputString,
   formatCentsBRL,
@@ -414,11 +415,13 @@ export function TransactionModal({
       onClose();
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : isEn
+        extractErrorMessage(
+          err,
+          isEn
             ? 'Could not save transaction.'
-            : 'Não foi possível salvar o lançamento.'
+            : 'Não foi possível salvar o lançamento.',
+          lang
+        )
       );
     } finally {
       setSubmitting(false);

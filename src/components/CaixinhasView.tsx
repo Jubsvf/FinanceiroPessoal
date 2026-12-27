@@ -4,6 +4,7 @@ import { Language, UI_TEXT } from '../i18n/translations';
 import { AccountBalanceInfo } from '../services/financeMath';
 import { Account, Transaction } from '../types/finance';
 import { formatISODateBR } from '../utils/dates';
+import { extractErrorMessage } from '../utils/errors';
 import { formatPercentage, MOSS_PALETTE_OPTIONS } from '../utils/labels';
 import { formatCentsBRL, parseBRLToCents } from '../utils/money';
 
@@ -92,11 +93,11 @@ export function CaixinhasView({
       setShowForm(false);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : isEn
-            ? 'Could not create goal.'
-            : 'Erro ao criar caixinha.'
+        extractErrorMessage(
+          err,
+          isEn ? 'Could not create goal.' : 'Erro ao criar caixinha.',
+          lang
+        )
       );
     } finally {
       setSaving(false);

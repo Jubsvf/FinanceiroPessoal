@@ -10,11 +10,8 @@ import {
   Transaction,
   TransactionDraft,
 } from '../types/finance';
-import {
-  addMonthsClamped,
-  addMonthsToCompetence,
-  currentCompetenceMonth,
-} from '../utils/dates';
+import { addMonthsClamped, addMonthsToCompetence, currentCompetenceMonth } from '../utils/dates';
+import { toAppError } from '../utils/errors';
 import { splitInstallmentsCents } from '../utils/money';
 import {
   generateId,
@@ -51,6 +48,42 @@ export interface DeleteTransactionInput {
 
 function nowISO(): string {
   return new Date().toISOString();
+}
+
+function normalizeUuid(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Prepara uma transação para insert no Supabase:
+ * - Remove id/created_at/updated_at para usar os defaults do PostgreSQL (gen_random_uuid / utc now).
+ * - Converte strings vazias em campos UUID opcionais para null.
+ */
+function toSupabaseTransactionRow(tx: Transaction, userId: string) {
+  return {
+    user_id: userId,
+    type: tx.type,
+    description: tx.description.trim(),
+    amount_cents: Math.round(tx.amount_cents),
+    transaction_date: tx.transaction_date,
+    competence_month: tx.competence_month,
+    due_date: tx.type === 'expense' ? tx.due_date || null : null,
+    paid_at:
+      tx.status === 'paid' ? tx.paid_at || tx.transaction_date : null,
+    status: tx.status,
+    category_id: tx.type === 'transfer' ? null : normalizeUuid(tx.category_id),
+    account_id: tx.account_id,
+    destination_account_id:
+      tx.type === 'transfer' ? normalizeUuid(tx.destination_account_id) : null,
+    payment_method: tx.type === 'transfer' ? 'transfer' : tx.payment_method,
+    notes: tx.notes?.trim() ? tx.notes.trim() : null,
+    installment_group_id: normalizeUuid(tx.installment_group_id),
+    installment_number: tx.installment_number ?? null,
+    installment_total: tx.installment_total ?? null,
+    recurrence_id: normalizeUuid(tx.recurrence_id),
+  };
 }
 
 function ensureRecurrenceOccurrences(
@@ -207,11 +240,13 @@ function buildSingleTransaction(
         ? (draft.paid_at ?? draft.transaction_date)
         : null,
     status: draft.status,
-    category_id: draft.type === 'transfer' ? null : draft.category_id,
+    category_id: draft.type === 'transfer' ? null : normalizeUuid(draft.category_id),
     account_id: draft.account_id,
     destination_account_id:
-      draft.type === 'transfer' ? draft.destination_account_id : null,
-    payment_method: draft.payment_method,
+      draft.type === 'transfer'
+        ? normalizeUuid(draft.destination_account_id)
+        : null,
+    payment_method: draft.type === 'transfer' ? 'transfer' : draft.payment_method,
     notes: draft.notes?.trim() ? draft.notes.trim() : null,
     installment_group_id: null,
     installment_number: null,
@@ -296,10 +331,10 @@ export const transactionService = {
         .order('transaction_date', { ascending: false }),
     ]);
 
-    if (accRes.error) throw accRes.error;
-    if (catRes.error) throw catRes.error;
-    if (recRes.error) throw recRes.error;
-    if (txRes.error) throw txRes.error;
+    if (accRes.error) throw toAppError(accRes.error, 'Não foi possível carregar as contas.');
+    if (catRes.error) throw toAppError(catRes.error, 'Não foi possível carregar as categorias.');
+    if (recRes.error) throw toAppError(recRes.error, 'Não foi possível carregar as recorrências.');
+    if (txRes.error) throw toAppError(txRes.error, 'Não foi possível carregar os lançamentos.');
 
     let accounts = (accRes.data ?? []) as Account[];
     let categories = (catRes.data ?? []) as Category[];
@@ -313,7 +348,9 @@ export const transactionService = {
         .from('accounts')
         .insert(starterAccounts)
         .select('*');
-      if (inserted.error) throw inserted.error;
+      if (inserted.error) {
+        throw toAppError(inserted.error, 'Não foi possível criar as contas iniciais.');
+      }
       accounts = (inserted.data ?? []) as Account[];
     }
 
@@ -323,7 +360,9 @@ export const transactionService = {
         .from('categories')
         .insert(starterCategories)
         .select('*');
-      if (inserted.error) throw inserted.error;
+      if (inserted.error) {
+        throw toAppError(inserted.error, 'Não foi possível criar as categorias iniciais.');
+      }
       categories = (inserted.data ?? []) as Category[];
     }
 
@@ -337,10 +376,13 @@ export const transactionService = {
     if (missing.length > 0) {
       const upsertRes = await supabase
         .from('transactions')
-        .upsert(missing, {
-          onConflict: 'user_id,recurrence_id,competence_month',
-          ignoreDuplicates: true,
-        })
+        .upsert(
+          missing.map((tx) => toSupabaseTransactionRow(tx, userId)),
+          {
+            onConflict: 'user_id,recurrence_id,competence_month',
+            ignoreDuplicates: true,
+          }
+        )
         .select('*');
 
       if (!upsertRes.error && upsertRes.data) {
@@ -427,12 +469,14 @@ export const transactionService = {
         draft,
         installment.total_installments,
         userId
-      );
+      ).map((tx) => toSupabaseTransactionRow(tx, userId));
       const { data, error } = await supabase
         .from('transactions')
         .insert(batch)
         .select('*');
-      if (error) throw error;
+      if (error) {
+        throw toAppError(error, 'Não foi possível salvar as parcelas.');
+      }
       return (data ?? []) as Transaction[];
     }
 
@@ -446,21 +490,27 @@ export const transactionService = {
           amount_cents: Math.round(draft.amount_cents),
           day_of_month: recurrence.day_of_month,
           start_date: draft.transaction_date,
-          end_date: recurrence.end_date,
+          end_date: recurrence.end_date || null,
           max_occurrences:
             recurrence.max_occurrences ?? (recurrence.end_date ? null : 12),
           competence_offset_months: recurrence.competence_offset_months ?? 0,
-          category_id: draft.type === 'transfer' ? null : draft.category_id,
+          category_id:
+            draft.type === 'transfer' ? null : normalizeUuid(draft.category_id),
           account_id: draft.account_id,
           destination_account_id:
-            draft.type === 'transfer' ? draft.destination_account_id : null,
-          payment_method: draft.payment_method,
+            draft.type === 'transfer'
+              ? normalizeUuid(draft.destination_account_id)
+              : null,
+          payment_method:
+            draft.type === 'transfer' ? 'transfer' : draft.payment_method,
           notes: draft.notes?.trim() ? draft.notes.trim() : null,
           active: true,
         })
         .select('*')
         .single();
-      if (ruleError) throw ruleError;
+      if (ruleError) {
+        throw toAppError(ruleError, 'Não foi possível criar a regra de recorrência.');
+      }
 
       const rule = ruleData as RecurrenceRule;
       const firstTx: Transaction = {
@@ -471,19 +521,26 @@ export const transactionService = {
 
       const { data, error } = await supabase
         .from('transactions')
-        .insert([firstTx, ...future])
+        .insert([firstTx, ...future].map((tx) => toSupabaseTransactionRow(tx, userId)))
         .select('*');
-      if (error) throw error;
+      if (error) {
+        throw toAppError(error, 'Não foi possível salvar as ocorrências da recorrência.');
+      }
       return (data ?? []) as Transaction[];
     }
 
-    const single = buildSingleTransaction(draft, userId);
+    const single = toSupabaseTransactionRow(
+      buildSingleTransaction(draft, userId),
+      userId
+    );
     const { data, error } = await supabase
       .from('transactions')
       .insert(single)
       .select('*')
       .single();
-    if (error) throw error;
+    if (error) {
+      throw toAppError(error, 'Não foi possível salvar o lançamento.');
+    }
     return [data as Transaction];
   },
 
@@ -495,11 +552,15 @@ export const transactionService = {
       type: draft.type,
       description: draft.description.trim(),
       amount_cents: Math.round(draft.amount_cents),
-      category_id: draft.type === 'transfer' ? null : draft.category_id,
+      category_id:
+        draft.type === 'transfer' ? null : normalizeUuid(draft.category_id),
       account_id: draft.account_id,
       destination_account_id:
-        draft.type === 'transfer' ? draft.destination_account_id : null,
-      payment_method: draft.payment_method,
+        draft.type === 'transfer'
+          ? normalizeUuid(draft.destination_account_id)
+          : null,
+      payment_method:
+        draft.type === 'transfer' ? 'transfer' : draft.payment_method,
       notes: draft.notes?.trim() ? draft.notes.trim() : null,
       updated_at: ts,
     };
@@ -616,7 +677,7 @@ export const transactionService = {
       .select('*')
       .eq('id', id)
       .single();
-    if (fetchErr) throw fetchErr;
+    if (fetchErr) throw toAppError(fetchErr, 'Não foi possível localizar o lançamento.');
     const target = targetData as Transaction;
 
     // Atualiza o próprio lançamento sempre
@@ -626,7 +687,7 @@ export const transactionService = {
         ...commonFields,
         transaction_date: draft.transaction_date,
         competence_month: draft.competence_month,
-        due_date: draft.type === 'expense' ? draft.due_date : null,
+        due_date: draft.type === 'expense' ? draft.due_date || null : null,
         status: draft.status,
         paid_at:
           draft.status === 'paid'
@@ -634,7 +695,7 @@ export const transactionService = {
             : null,
       })
       .eq('id', id);
-    if (selfErr) throw selfErr;
+    if (selfErr) throw toAppError(selfErr, 'Não foi possível atualizar o lançamento.');
 
     if (scope === 'future' && target.installment_group_id) {
       const baseDesc = draft.description.replace(/\s*\(\d+\/\d+\)\s*$/, '').trim();
@@ -647,7 +708,7 @@ export const transactionService = {
         query = query.eq('status', 'pending');
       }
       const { data: siblings, error: sibErr } = await query;
-      if (sibErr) throw sibErr;
+      if (sibErr) throw toAppError(sibErr, 'Não foi possível atualizar as parcelas futuras.');
       for (const s of siblings ?? []) {
         const { error: updErr } = await supabase
           .from('transactions')
@@ -656,7 +717,7 @@ export const transactionService = {
             description: `${baseDesc} (${s.installment_number}/${s.installment_total})`,
           })
           .eq('id', s.id);
-        if (updErr) throw updErr;
+        if (updErr) throw toAppError(updErr, 'Não foi possível atualizar uma parcela futura.');
       }
     } else if (scope === 'future' && target.recurrence_id) {
       let query = supabase
@@ -668,7 +729,7 @@ export const transactionService = {
         query = query.eq('status', 'pending');
       }
       const { error: futErr } = await query;
-      if (futErr) throw futErr;
+      if (futErr) throw toAppError(futErr, 'Não foi possível atualizar as recorrências futuras.');
 
       const { error: ruleErr } = await supabase
         .from('recurrence_rules')
@@ -676,15 +737,19 @@ export const transactionService = {
           type: draft.type,
           description: draft.description.trim(),
           amount_cents: Math.round(draft.amount_cents),
-          category_id: draft.type === 'transfer' ? null : draft.category_id,
+          category_id:
+            draft.type === 'transfer' ? null : normalizeUuid(draft.category_id),
           account_id: draft.account_id,
           destination_account_id:
-            draft.type === 'transfer' ? draft.destination_account_id : null,
-          payment_method: draft.payment_method,
+            draft.type === 'transfer'
+              ? normalizeUuid(draft.destination_account_id)
+              : null,
+          payment_method:
+            draft.type === 'transfer' ? 'transfer' : draft.payment_method,
           notes: draft.notes?.trim() ? draft.notes.trim() : null,
         })
         .eq('id', target.recurrence_id);
-      if (ruleErr) throw ruleErr;
+      if (ruleErr) throw toAppError(ruleErr, 'Não foi possível atualizar a regra de recorrência.');
     }
   },
 
@@ -739,12 +804,12 @@ export const transactionService = {
       .select('*')
       .eq('id', id)
       .single();
-    if (fetchErr) throw fetchErr;
+    if (fetchErr) throw toAppError(fetchErr, 'Não foi possível localizar o lançamento.');
     const target = targetData as Transaction;
 
     if (scope === 'single') {
       const { error } = await supabase.from('transactions').delete().eq('id', id);
-      if (error) throw error;
+      if (error) throw toAppError(error, 'Não foi possível excluir o lançamento.');
       return [target];
     }
 
@@ -754,13 +819,13 @@ export const transactionService = {
         .select('*')
         .eq('installment_group_id', target.installment_group_id)
         .gte('installment_number', target.installment_number ?? 0);
-      if (selErr) throw selErr;
+      if (selErr) throw toAppError(selErr, 'Não foi possível localizar as parcelas.');
       const { error: delErr } = await supabase
         .from('transactions')
         .delete()
         .eq('installment_group_id', target.installment_group_id)
         .gte('installment_number', target.installment_number ?? 0);
-      if (delErr) throw delErr;
+      if (delErr) throw toAppError(delErr, 'Não foi possível excluir as parcelas.');
       return (toDelete ?? []) as Transaction[];
     }
 
@@ -770,13 +835,13 @@ export const transactionService = {
         .select('*')
         .eq('recurrence_id', target.recurrence_id)
         .gte('competence_month', target.competence_month);
-      if (selErr) throw selErr;
+      if (selErr) throw toAppError(selErr, 'Não foi possível localizar as recorrências.');
       const { error: delErr } = await supabase
         .from('transactions')
         .delete()
         .eq('recurrence_id', target.recurrence_id)
         .gte('competence_month', target.competence_month);
-      if (delErr) throw delErr;
+      if (delErr) throw toAppError(delErr, 'Não foi possível excluir as recorrências.');
       await supabase
         .from('recurrence_rules')
         .update({ active: false })
@@ -785,7 +850,7 @@ export const transactionService = {
     }
 
     const { error } = await supabase.from('transactions').delete().eq('id', id);
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível excluir o lançamento.');
     return [target];
   },
 
@@ -805,7 +870,7 @@ export const transactionService = {
     }
 
     const { error } = await supabase.from('transactions').insert(items);
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível desfazer a exclusão.');
   },
 
   async createAccount(
@@ -852,7 +917,7 @@ export const transactionService = {
       })
       .select('*')
       .single();
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível criar a conta.');
     return data as Account;
   },
 
@@ -883,7 +948,7 @@ export const transactionService = {
       .from('accounts')
       .update({ ...patch, updated_at: ts })
       .eq('id', id);
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível atualizar a conta.');
   },
 
   async createCategory(
@@ -919,7 +984,7 @@ export const transactionService = {
       })
       .select('*')
       .single();
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível criar a categoria.');
     return data as Category;
   },
 
@@ -941,7 +1006,7 @@ export const transactionService = {
       .from('categories')
       .update({ ...patch, updated_at: ts })
       .eq('id', id);
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível atualizar a categoria.');
   },
 
   async toggleRecurrenceActive(id: string, active: boolean): Promise<void> {
@@ -958,7 +1023,7 @@ export const transactionService = {
       .from('recurrence_rules')
       .update({ active, updated_at: ts })
       .eq('id', id);
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível atualizar a recorrência.');
   },
 
   async deleteRecurrenceRule(id: string): Promise<void> {
@@ -975,7 +1040,7 @@ export const transactionService = {
       .from('recurrence_rules')
       .delete()
       .eq('id', id);
-    if (error) throw error;
+    if (error) throw toAppError(error, 'Não foi possível excluir a recorrência.');
   },
 
   async importBackup(preview: BackupImportPreview): Promise<{
@@ -1075,7 +1140,7 @@ export const transactionService = {
           })
           .select('id')
           .single();
-        if (error) throw error;
+        if (error) throw toAppError(error, 'Não foi possível importar uma conta.');
         accMap.set(a.id, (data as { id: string }).id);
         accountsAdded += 1;
       }
@@ -1099,7 +1164,7 @@ export const transactionService = {
           })
           .select('id')
           .single();
-        if (error) throw error;
+        if (error) throw toAppError(error, 'Não foi possível importar uma categoria.');
         catMap.set(c.id, (data as { id: string }).id);
         categoriesAdded += 1;
       }
@@ -1157,7 +1222,7 @@ export const transactionService = {
 
     if (rowsToInsert.length > 0) {
       const { error } = await supabase.from('transactions').insert(rowsToInsert);
-      if (error) throw error;
+      if (error) throw toAppError(error, 'Não foi possível importar os lançamentos.');
     }
 
     return {
@@ -1194,26 +1259,26 @@ export const transactionService = {
       .from('transactions')
       .delete()
       .eq('user_id', userId);
-    if (delTx.error) throw delTx.error;
+    if (delTx.error) throw toAppError(delTx.error, 'Não foi possível apagar os lançamentos.');
 
     const delRec = await supabase
       .from('recurrence_rules')
       .delete()
       .eq('user_id', userId);
-    if (delRec.error) throw delRec.error;
+    if (delRec.error) throw toAppError(delRec.error, 'Não foi possível apagar as recorrências.');
 
     if (mode === 'everything') {
       const delCat = await supabase
         .from('categories')
         .delete()
         .eq('user_id', userId);
-      if (delCat.error) throw delCat.error;
+      if (delCat.error) throw toAppError(delCat.error, 'Não foi possível apagar as categorias.');
 
       const delAcc = await supabase
         .from('accounts')
         .delete()
         .eq('user_id', userId);
-      if (delAcc.error) throw delAcc.error;
+      if (delAcc.error) throw toAppError(delAcc.error, 'Não foi possível apagar as contas.');
     }
   },
 

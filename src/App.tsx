@@ -46,6 +46,7 @@ import {
   TransactionType,
 } from './types/finance';
 import { currentCompetenceMonth, todayISO } from './utils/dates';
+import { extractErrorMessage } from './utils/errors';
 
 const THEME_STORAGE_KEY = 'finplan_theme';
 const LANG_STORAGE_KEY = 'finplan_lang';
@@ -206,11 +207,13 @@ export default function App() {
       setTransactions(snap.transactions);
     } catch (err) {
       setLoadError(
-        err instanceof Error
-          ? err.message
-          : lang === 'en'
+        extractErrorMessage(
+          err,
+          lang === 'en'
             ? 'Could not load your data.'
-            : 'Não foi possível carregar os dados.'
+            : 'Não foi possível carregar os dados.',
+          lang
+        )
       );
     } finally {
       setLoadingData(false);
@@ -384,11 +387,13 @@ export default function App() {
       );
     } catch (err) {
       showToast(
-        err instanceof Error
-          ? err.message
-          : lang === 'en'
+        extractErrorMessage(
+          err,
+          lang === 'en'
             ? 'Could not delete transaction.'
-            : 'Erro ao excluir lançamento.'
+            : 'Erro ao excluir lançamento.',
+          lang
+        )
       );
     }
   };
@@ -405,11 +410,15 @@ export default function App() {
       await transactionService.restoreTransactions(items);
       await reloadWorkspace();
       showToast(lang === 'en' ? 'Deletion undone.' : 'Exclusão desfeita.');
-    } catch {
+    } catch (err) {
       showToast(
-        lang === 'en'
-          ? 'Could not undo deletion.'
-          : 'Não foi possível desfazer a exclusão.'
+        extractErrorMessage(
+          err,
+          lang === 'en'
+            ? 'Could not undo deletion.'
+            : 'Não foi possível desfazer a exclusão.',
+          lang
+        )
       );
     }
   };
