@@ -1,3 +1,4 @@
+import { PaymentMethod } from '../types/finance';
 import { addMonthsToCompetence } from './dates';
 
 export interface ScheduledIncomeEntry {
@@ -8,6 +9,20 @@ export interface ScheduledIncomeEntry {
   transaction_date: string; // YYYY-MM-DD (último dia útil)
   competence_month: string; // YYYY-MM (mês seguinte que o valor financia)
   payment_method: 'pix' | 'benefit';
+}
+
+export interface ScheduledExpenseEntry {
+  key: string;
+  baseDescription: string;
+  description: string;
+  amount_cents: number;
+  transaction_date: string; // YYYY-MM-DD
+  competence_month: string; // YYYY-MM
+  due_date: string; // YYYY-MM-DD
+  payment_method: PaymentMethod;
+  categoryHint: 'compras' | 'transporte' | null;
+  installment_number: number;
+  installment_total: number;
 }
 
 /**
@@ -65,6 +80,93 @@ export function buildDec26Jun27Schedule(): ScheduledIncomeEntry[] {
       competence_month: competenceMonth,
       payment_method: 'benefit',
     });
+  }
+
+  return entries;
+}
+
+/**
+ * Despesas parceladas enviadas pela usuária (Jan–Mar 2027).
+ */
+export function buildJanMar27ExpenseSchedule(): ScheduledExpenseEntry[] {
+  const defs: Array<{
+    key: string;
+    baseDescription: string;
+    amount_cents: number;
+    total: number;
+    payment_method: PaymentMethod;
+    categoryHint: 'compras' | 'transporte' | null;
+  }> = [
+    {
+      key: 'relogio-lucas',
+      baseDescription: 'Relógio do Lucas',
+      amount_cents: 2743,
+      total: 3,
+      payment_method: 'credit',
+      categoryHint: 'compras',
+    },
+    {
+      key: 'itau-debito',
+      baseDescription: 'Itaú — débito em conta',
+      amount_cents: 15196,
+      total: 3,
+      payment_method: 'debit',
+      categoryHint: null,
+    },
+    {
+      key: 'itau-emprestimo',
+      baseDescription: 'Itaú — empréstimo',
+      amount_cents: 11967,
+      total: 3,
+      payment_method: 'debit',
+      categoryHint: null,
+    },
+    {
+      key: '99-app',
+      baseDescription: '99 app',
+      amount_cents: 14602,
+      total: 3,
+      payment_method: 'credit',
+      categoryHint: 'transporte',
+    },
+    {
+      key: 'cartao-nubank',
+      baseDescription: 'Cartão Nubank',
+      amount_cents: 27344,
+      total: 2,
+      payment_method: 'credit',
+      categoryHint: null,
+    },
+    {
+      key: 'emprestimo-nubank',
+      baseDescription: 'Empréstimo Nubank',
+      amount_cents: 11241,
+      total: 2,
+      payment_method: 'debit',
+      categoryHint: null,
+    },
+  ];
+
+  const entries: ScheduledExpenseEntry[] = [];
+
+  for (const def of defs) {
+    for (let i = 1; i <= def.total; i += 1) {
+      const compMonth = addMonthsToCompetence('2027-01', i - 1);
+      const dateStr = `${compMonth}-05`;
+      entries.push({
+        key: `${def.key}-${i}-${def.total}`,
+        baseDescription: def.baseDescription,
+        description: `${def.baseDescription} (${i}/${def.total})`,
+        amount_cents: def.amount_cents,
+        transaction_date: dateStr,
+        competence_month: compMonth,
+        due_date: dateStr,
+        payment_method: def.payment_method,
+        categoryHint: def.categoryHint,
+        installment_number: i,
+        installment_total: def.total,
+      });
+    }
   }
 
   return entries;

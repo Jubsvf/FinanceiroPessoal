@@ -93,6 +93,7 @@ interface ResumoViewProps {
   paymentMethodExpenses: PaymentMethodExpenseSlice[];
   accountSnapshots: AccountSnapshotSlice[];
   hasBenefitAccount: boolean;
+  nextBenefitCredit?: { competenceMonth: string; amountCents: number } | null;
   onInspectCategory: (categoryId: string) => void;
   onInspectAccount: (accountId: string) => void;
   onOpenBenefitLedger: () => void;
@@ -344,6 +345,7 @@ export function ResumoView({
   paymentMethodExpenses,
   accountSnapshots,
   hasBenefitAccount,
+  nextBenefitCredit = null,
   onInspectCategory,
   onInspectAccount,
   onOpenBenefitLedger,
@@ -685,6 +687,15 @@ export function ResumoView({
               </p>
               <p className="text-xs text-[#625F53] dark:text-[#A1A5B0] mt-0.5 tabular-nums">
                 {t.kpi.benefitCredit} {formatCentsBRL(summary.benefitIncomeCents)}
+                {summary.benefitIncomePendingCents > 0 && (
+                  <>
+                    {' '}
+                    <span className="text-[#B45309] dark:text-[#FBBF24]">
+                      ({t.kpi.pendingSub}{' '}
+                      {formatCentsBRL(summary.benefitIncomePendingCents)})
+                    </span>
+                  </>
+                )}
                 <span aria-hidden="true"> · </span>
                 {t.kpi.benefitPaid}{' '}
                 {formatCentsBRL(summary.benefitExpensePaidCents)}
@@ -695,6 +706,23 @@ export function ResumoView({
                     {formatCentsBRL(summary.benefitExpensePendingCents)}
                   </>
                 )}
+                {summary.benefitIncomeCents === 0 &&
+                  summary.benefitExpensePaidCents === 0 &&
+                  summary.benefitExpensePendingCents === 0 &&
+                  nextBenefitCredit && (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      <span className="text-[#3F5A36] dark:text-[#93C5FD] font-medium">
+                        {t.kpi.benefitNextCredit}{' '}
+                        {formatCentsBRL(nextBenefitCredit.amountCents)} (
+                        {formatCompetenceFullLocalized(
+                          nextBenefitCredit.competenceMonth,
+                          lang
+                        )}
+                        )
+                      </span>
+                    </>
+                  )}
               </p>
             </div>
           </div>
@@ -706,6 +734,15 @@ export function ResumoView({
               <p className="font-mono text-base font-semibold text-[#4F6272] dark:text-[#8FB0CC] tabular-nums">
                 {formatCentsBRL(summary.realizedBenefitBalanceCents)}
               </p>
+              {summary.projectedBenefitBalanceCents !==
+                summary.realizedBenefitBalanceCents && (
+                <p className="text-[11px] text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
+                  {t.kpi.benefitProjected}{' '}
+                  <span className="font-mono font-medium text-[#1F211B] dark:text-[#F1F2F4]">
+                    {formatCentsBRL(summary.projectedBenefitBalanceCents)}
+                  </span>
+                </p>
+              )}
             </div>
             <button
               type="button"

@@ -146,6 +146,8 @@ export const UI_TEXT = {
       benefitCredit: 'Crédito no período:',
       benefitPaid: 'Gasto pago:',
       benefitBalance: 'Saldo atual do vale',
+      benefitProjected: 'Previsto:',
+      benefitNextCredit: 'Próximo crédito:',
       statement: 'Extrato',
     },
     charts: {
@@ -452,6 +454,8 @@ export const UI_TEXT = {
       benefitCredit: 'Period credit:',
       benefitPaid: 'Paid spent:',
       benefitBalance: 'Current voucher balance',
+      benefitProjected: 'Projected:',
+      benefitNextCredit: 'Next credit:',
       statement: 'Statement',
     },
     charts: {

@@ -114,7 +114,7 @@ export function LancamentosView({
           ? (accountMap.get(tx.destination_account_id)?.name ?? '')
           : '';
         const haystack = normalizeText(
-          `${tx.description} ${catName} ${accName} ${destName} ${tx.notes ?? ''}`
+          `${tx.description} ${catName} ${accName} ${destName} ${methodLabels[tx.payment_method] ?? ''} ${tx.notes ?? ''}`
         );
         if (!haystack.includes(q)) return false;
       }
@@ -165,13 +165,13 @@ export function LancamentosView({
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#1F211B] dark:text-[#F1F2F4]">
                 {lang === 'en'
-                  ? 'Quick schedule: Salary & Meal voucher (Dec/26 – Jun/27)'
-                  : 'Agenda pronta: Salário e Vale-alimentação (Dez/26 a Jun/27)'}
+                  ? 'Quick schedule: Income (Dec/26–Jun/27) & Installments (Jan–Mar/27)'
+                  : 'Agenda pronta: Salário, Vale e Parcelas (Dez/26 a Jun/27)'}
               </p>
               <p className="text-[11px] text-[#455640] dark:text-[#A1A5B0] mt-0.5 tabular-nums">
                 {lang === 'en'
-                  ? 'Last business day · finances next month · Salary R$ 1,450 (Dec) → R$ 1,800 (Jan–Jun) · Voucher R$ 705/mo · skips duplicates'
-                  : 'Último dia útil · financia o mês seguinte · Salário R$ 1.450 (dez) → R$ 1.800 (jan–jun) · Vale R$ 705/mês · sem duplicar'}
+                  ? '14 incomes (Salary R$ 1,450→1,800 + Voucher R$ 705) + 16 expense installments (Relógio, Itaú, 99, Nubank) · skips duplicates'
+                  : '14 receitas (Salário R$ 1.450→1.800 + Vale R$ 705) + 16 parcelas (Relógio do Lucas, Itaú, 99 app, Nubank) · sem duplicar'}
               </p>
               {presetError && (
                 <p

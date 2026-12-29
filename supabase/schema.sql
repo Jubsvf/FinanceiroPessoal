@@ -408,5 +408,9 @@ begin
   end loop;
 end $$;
 
+-- Remove constraint legada que impedia lançamentos sem categoria ("Sem categoria")
+alter table public.transactions
+  drop constraint if exists transactions_type_links_chk;
+
 notify pgrst, 'reload schema';
 

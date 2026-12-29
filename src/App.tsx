@@ -38,6 +38,7 @@ import {
   calculatePeriodSummary,
   calculateYearMonthlyFlow,
   ExpenseScope,
+  isBenefitTransaction,
   transactionMatchesPeriod,
 } from './services/financeMath';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
@@ -63,14 +64,17 @@ import {
 } from './types/finance';
 import { currentCompetenceMonth, todayISO } from './utils/dates';
 import { extractErrorMessage } from './utils/errors';
-import { buildDec26Jun27Schedule } from './utils/incomeSchedule';
+import {
+  buildDec26Jun27Schedule,
+  buildJanMar27ExpenseSchedule,
+} from './utils/incomeSchedule';
 import { normalizeText } from './utils/labels';
 
 const THEME_STORAGE_KEY = 'finplan_theme';
 const LANG_STORAGE_KEY = 'finplan_lang';
 const SIDEBAR_COLLAPSED_KEY = 'finplan_sidebar_collapsed';
 const CHART_SCOPE_STORAGE_KEY = 'finplan_chart_scope';
-const SCHEDULE_PRESET_DONE_KEY = 'finplan_schedule_dec26_jun27_done';
+const SCHEDULE_PRESET_DONE_KEY = 'finplan_schedule_dec26_jun27_expenses_v2_done';
 
 const EMPTY_FILTERS: FilterState = {
   monthKey: 'ALL',
@@ -331,9 +335,18 @@ export default function App() {
         selectedMonth,
         anchorYear,
         accounts,
-        transactions
+        transactions,
+        categories
       ),
-    [granularity, anchorDateISO, selectedMonth, anchorYear, accounts, transactions]
+    [
+      granularity,
+      anchorDateISO,
+      selectedMonth,
+      anchorYear,
+      accounts,
+      transactions,
+      categories,
+    ]
   );
 
   const cashFlowSeries = useMemo(
@@ -344,16 +357,27 @@ export default function App() {
             accounts,
             transactions,
             lang,
-            expenseScope
+            expenseScope,
+            categories
           )
         : calculateCashFlowSeries(
             selectedMonth,
             6,
             accounts,
             transactions,
-            expenseScope
+            expenseScope,
+            categories
           ),
-    [granularity, anchorYear, selectedMonth, accounts, transactions, lang, expenseScope]
+    [
+      granularity,
+      anchorYear,
+      selectedMonth,
+      accounts,
+      transactions,
+      lang,
+      expenseScope,
+      categories,
+    ]
   );
 
   const periodCategoryExpenses = useMemo(
@@ -440,10 +464,50 @@ export default function App() {
     return 'happy';
   }, [hasPeriodTx, periodSummary]);
 
+  const benefitTransactions = useMemo(() => {
+    const accMap = new Map(accounts.map((a) => [a.id, a]));
+    const catMap = new Map(categories.map((c) => [c.id, c]));
+    return transactions.filter((tx) =>
+      isBenefitTransaction(
+        tx,
+        accMap.get(tx.account_id),
+        tx.category_id ? catMap.get(tx.category_id) : undefined
+      )
+    );
+  }, [transactions, accounts, categories]);
+
   const hasBenefitAccount = useMemo(
-    () => accounts.some((a) => !a.archived_at && a.type === 'benefit'),
-    [accounts]
+    () =>
+      accounts.some((a) => !a.archived_at && a.type === 'benefit') ||
+      benefitTransactions.length > 0,
+    [accounts, benefitTransactions]
   );
+
+  const nextBenefitCredit = useMemo(() => {
+    const upcoming = benefitTransactions
+      .filter(
+        (tx) =>
+          tx.type === 'income' &&
+          (tx.competence_month ?? '').slice(0, 7) > selectedMonth
+      )
+      .sort((a, b) => a.competence_month.localeCompare(b.competence_month));
+    if (upcoming.length > 0) {
+      return {
+        competenceMonth: upcoming[0].competence_month.slice(0, 7),
+        amountCents: upcoming[0].amount_cents,
+      };
+    }
+    const latest = benefitTransactions
+      .filter((tx) => tx.type === 'income')
+      .sort((a, b) => b.competence_month.localeCompare(a.competence_month));
+    if (latest.length > 0) {
+      return {
+        competenceMonth: latest[0].competence_month.slice(0, 7),
+        amountCents: latest[0].amount_cents,
+      };
+    }
+    return null;
+  }, [benefitTransactions, selectedMonth]);
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>([selectedMonth, currentCompetenceMonth()]);
@@ -579,19 +643,37 @@ export default function App() {
       });
     }
 
-    const salaryCat = categories.find(
+    let salaryCat = categories.find(
       (c) =>
         !c.archived_at &&
         c.kind === 'income' &&
         normalizeText(c.name).includes('salari')
     );
-    const benefitCat = categories.find(
+    let benefitCat = categories.find(
       (c) =>
         !c.archived_at &&
         c.kind === 'income' &&
         (normalizeText(c.name).includes('vale') ||
           normalizeText(c.name).includes('alimenta'))
     );
+    const fallbackIncomeCat = categories.find(
+      (c) => !c.archived_at && c.kind === 'income'
+    );
+    if (!salaryCat) {
+      salaryCat =
+        fallbackIncomeCat ??
+        (await transactionService.createCategory({
+          name: 'Salário',
+          kind: 'income',
+          color: '#2E6F40',
+          icon: 'Wallet',
+        }));
+    }
+    if (!benefitCat) {
+      benefitCat =
+        fallbackIncomeCat ??
+        salaryCat;
+    }
 
     const today = todayISO();
     let addedCount = 0;
@@ -628,11 +710,86 @@ export default function App() {
           due_date: null,
           paid_at: isAlreadyPast ? entry.transaction_date : null,
           status: isAlreadyPast ? 'paid' : 'pending',
-          category_id: targetCat?.id ?? null,
+          category_id: targetCat.id,
           account_id: targetAcc.id,
           destination_account_id: null,
           payment_method: entry.payment_method,
           notes: 'Recebimento no último dia útil · financia o mês seguinte',
+        },
+      });
+      addedCount += 1;
+    }
+
+    const expenseEntries = buildJanMar27ExpenseSchedule();
+    const activeExpenseCats = categories.filter(
+      (c) => !c.archived_at && c.kind === 'expense'
+    );
+    const comprasCat = activeExpenseCats.find((c) =>
+      normalizeText(c.name).includes('compra')
+    );
+    const transporteCat = activeExpenseCats.find((c) =>
+      normalizeText(c.name).includes('transport')
+    );
+    let fallbackExpenseCat =
+      activeExpenseCats.find((c) => {
+        const n = normalizeText(c.name);
+        return (
+          n.includes('divid') ||
+          n.includes('emprest') ||
+          n.includes('cartao') ||
+          n.includes('conta') ||
+          n.includes('outro')
+        );
+      }) ?? activeExpenseCats[0];
+
+    if (!fallbackExpenseCat) {
+      fallbackExpenseCat = await transactionService.createCategory({
+        name: 'Outros',
+        kind: 'expense',
+        color: '#64748B',
+        icon: 'Tag',
+      });
+    }
+
+    for (const exp of expenseEntries) {
+      const normBase = normalizeText(exp.baseDescription);
+      const exists = transactions.some((tx) => {
+        if (tx.type !== 'expense') return false;
+        const txMonth = (tx.competence_month ?? '').slice(0, 7);
+        if (txMonth !== exp.competence_month) return false;
+        const normDesc = normalizeText(tx.description);
+        return (
+          normDesc.includes(normBase) && tx.amount_cents === exp.amount_cents
+        );
+      });
+
+      if (exists) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const targetCat =
+        exp.categoryHint === 'compras'
+          ? (comprasCat ?? fallbackExpenseCat)
+          : exp.categoryHint === 'transporte'
+            ? (transporteCat ?? fallbackExpenseCat)
+            : fallbackExpenseCat;
+
+      await transactionService.createTransaction({
+        draft: {
+          type: 'expense',
+          description: exp.description,
+          amount_cents: exp.amount_cents,
+          transaction_date: exp.transaction_date,
+          competence_month: exp.competence_month,
+          due_date: exp.due_date,
+          paid_at: null,
+          status: 'pending',
+          category_id: targetCat.id,
+          account_id: checkingAcc.id,
+          destination_account_id: null,
+          payment_method: exp.payment_method,
+          notes: `Parcela ${exp.installment_number}/${exp.installment_total}`,
         },
       });
       addedCount += 1;
@@ -648,7 +805,7 @@ export default function App() {
           : `${addedCount} scheduled entries added.`
         : skippedCount > 0
           ? `${addedCount} lançamento(s) adicionado(s) (${skippedCount} já existia(m)).`
-          : `${addedCount} lançamentos adicionados (Dez/26 a Jun/27).`
+          : `${addedCount} lançamentos adicionados (receitas e parcelas).`
     );
   };
 
@@ -1239,6 +1396,7 @@ export default function App() {
                   paymentMethodExpenses={paymentMethodExpenses}
                   accountSnapshots={accountSnapshots}
                   hasBenefitAccount={hasBenefitAccount}
+                  nextBenefitCredit={nextBenefitCredit}
                   onInspectCategory={(categoryId) => {
                     setFilters({
                       ...EMPTY_FILTERS,
@@ -1260,10 +1418,23 @@ export default function App() {
                     const benefitId = accounts.find(
                       (a) => !a.archived_at && a.type === 'benefit'
                     )?.id;
+                    const hasInCurrentMonth = benefitTransactions.some(
+                      (tx) =>
+                        (tx.competence_month ?? '').slice(0, 7) === selectedMonth
+                    );
+                    const allOnBenefitAcc =
+                      Boolean(benefitId) &&
+                      benefitTransactions.every(
+                        (tx) => tx.account_id === benefitId
+                      );
                     setFilters({
                       ...EMPTY_FILTERS,
-                      monthKey: granularity === 'year' ? 'ALL' : selectedMonth,
-                      accountId: benefitId ?? 'ALL',
+                      monthKey:
+                        granularity === 'year' || !hasInCurrentMonth
+                          ? 'ALL'
+                          : selectedMonth,
+                      accountId: allOnBenefitAcc && benefitId ? benefitId : 'ALL',
+                      searchQuery: allOnBenefitAcc ? '' : 'vale',
                     });
                     setActiveView('lancamentos');
                   }}

@@ -203,6 +203,8 @@ export interface MonthlySummary {
   cashExpensePendingCents: number;
   // Vale-alimentação (sempre separado!)
   benefitIncomeCents: number;
+  benefitIncomePaidCents: number;
+  benefitIncomePendingCents: number;
   benefitExpensePaidCents: number;
   benefitExpensePendingCents: number;
   // Caixinhas (transferências líquidas para savings_goal no mês)
@@ -215,6 +217,8 @@ export interface MonthlySummary {
   realizedCashBalanceCents: number;
   // Saldo realizado em vale-alimentação (acumulado, só pagos)
   realizedBenefitBalanceCents: number;
+  // Saldo previsto em vale-alimentação (acumulado, pagos + pendentes)
+  projectedBenefitBalanceCents: number;
   // Total acumulado em caixinhas (pago)
   totalGoalsBalanceCents: number;
 }

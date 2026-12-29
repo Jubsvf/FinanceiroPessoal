@@ -885,7 +885,18 @@ export function TransactionModal({
               <select
                 id="tx-account"
                 value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setAccountId(nextId);
+                  if (type !== 'transfer') {
+                    const pickedAcc = activeAccounts.find((a) => a.id === nextId);
+                    if (pickedAcc?.type === 'benefit') {
+                      setPaymentMethod('benefit');
+                    } else if (paymentMethod === 'benefit') {
+                      setPaymentMethod('pix');
+                    }
+                  }
+                }}
                 className={inputCls}
               >
                 {activeAccounts.length === 0 && (
@@ -930,7 +941,26 @@ export function TransactionModal({
                 <select
                   id="tx-cat"
                   value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
+                  onChange={(e) => {
+                    const nextCatId = e.target.value;
+                    setCategoryId(nextCatId);
+                    if (!editingTransaction && type === 'income') {
+                      const pickedCat = compatibleCategories.find(
+                        (c) => c.id === nextCatId
+                      );
+                      const normName = (pickedCat?.name ?? '')
+                        .toLowerCase()
+                        .normalize('NFD')
+                        .replace(/[\u0300-\u036f]/g, '');
+                      if (normName.includes('vale')) {
+                        const benefitAcc = activeAccounts.find(
+                          (a) => a.type === 'benefit'
+                        );
+                        if (benefitAcc) setAccountId(benefitAcc.id);
+                        setPaymentMethod('benefit');
+                      }
+                    }
+                  }}
                   className={inputCls}
                 >
                   <option value="">
@@ -956,9 +986,16 @@ export function TransactionModal({
                 <select
                   id="tx-method"
                   value={paymentMethod}
-                  onChange={(e) =>
-                    setPaymentMethod(e.target.value as PaymentMethod)
-                  }
+                  onChange={(e) => {
+                    const nextMethod = e.target.value as PaymentMethod;
+                    setPaymentMethod(nextMethod);
+                    if (nextMethod === 'benefit') {
+                      const benefitAcc = activeAccounts.find(
+                        (a) => a.type === 'benefit'
+                      );
+                      if (benefitAcc) setAccountId(benefitAcc.id);
+                    }
+                  }}
                   className={inputCls}
                 >
                   {Object.entries(methodLabels).map(([k, label]) => (

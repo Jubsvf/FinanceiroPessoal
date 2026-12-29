@@ -19,13 +19,35 @@ import {
 
 export type ExpenseScope = 'all' | 'main' | 'benefit';
 
+function isBenefitCategoryName(name: string | undefined): boolean {
+  if (!name) return false;
+  const n = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  return n.includes('vale') || n.includes('meal voucher') || n.includes('voucher');
+}
+
+export function isBenefitTransaction(
+  tx: Transaction,
+  account: Account | undefined,
+  category?: Category | undefined
+): boolean {
+  if (tx.type === 'transfer') return false;
+  if (account?.type === 'benefit') return true;
+  if (tx.payment_method === 'benefit') return true;
+  if (tx.type === 'income' && isBenefitCategoryName(category?.name)) return true;
+  return false;
+}
+
 function matchesExpenseScope(
-  accountType: Account['type'] | undefined,
+  isBenefit: boolean,
   scope: ExpenseScope
 ): boolean {
   if (scope === 'all') return true;
-  if (scope === 'benefit') return accountType === 'benefit';
-  return accountType !== 'benefit';
+  if (scope === 'benefit') return isBenefit;
+  return !isBenefit;
 }
 
 const PAYMENT_METHOD_COLORS: Record<PaymentMethod, string> = {
@@ -110,9 +132,11 @@ export function calculateAccountBalances(
 export function calculateMonthlySummary(
   monthKey: string,
   accounts: Account[],
-  transactions: Transaction[]
+  transactions: Transaction[],
+  categories: Category[] = []
 ): MonthlySummary {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const balances = calculateAccountBalances(accounts, transactions, monthKey);
 
   let cashIncomePaidCents = 0;
@@ -121,6 +145,8 @@ export function calculateMonthlySummary(
   let cashExpensePendingCents = 0;
 
   let benefitIncomeCents = 0;
+  let benefitIncomePaidCents = 0;
+  let benefitIncomePendingCents = 0;
   let benefitExpensePaidCents = 0;
   let benefitExpensePendingCents = 0;
 
@@ -134,16 +160,20 @@ export function calculateMonthlySummary(
     const destAcc = tx.destination_account_id
       ? accountById.get(tx.destination_account_id)
       : undefined;
+    const cat = tx.category_id ? catById.get(tx.category_id) : undefined;
+    const isBenefit = isBenefitTransaction(tx, originAcc, cat);
 
     if (tx.type === 'income') {
-      if (originAcc?.type === 'benefit') {
+      if (isBenefit) {
         benefitIncomeCents += tx.amount_cents;
+        if (tx.status === 'paid') benefitIncomePaidCents += tx.amount_cents;
+        else benefitIncomePendingCents += tx.amount_cents;
       } else if (originAcc?.type !== 'savings_goal') {
         if (tx.status === 'paid') cashIncomePaidCents += tx.amount_cents;
         else cashIncomePendingCents += tx.amount_cents;
       }
     } else if (tx.type === 'expense') {
-      if (originAcc?.type === 'benefit') {
+      if (isBenefit) {
         if (tx.status === 'paid') benefitExpensePaidCents += tx.amount_cents;
         else benefitExpensePendingCents += tx.amount_cents;
       } else {
@@ -164,17 +194,42 @@ export function calculateMonthlySummary(
 
   let realizedCashBalanceCents = 0;
   let realizedBenefitBalanceCents = 0;
+  let projectedBenefitBalanceCents = 0;
   let totalGoalsBalanceCents = 0;
 
   for (const acc of accounts) {
     if (acc.archived_at) continue;
-    const bal = balances.get(acc.id)?.realizedBalanceCents ?? 0;
+    const info = balances.get(acc.id);
+    const bal = info?.realizedBalanceCents ?? 0;
+    const proj = info?.projectedBalanceCents ?? 0;
     if (acc.type === 'checking' || acc.type === 'cash' || acc.type === 'credit_card') {
       realizedCashBalanceCents += bal;
     } else if (acc.type === 'benefit') {
       realizedBenefitBalanceCents += bal;
+      projectedBenefitBalanceCents += proj;
     } else if (acc.type === 'savings_goal') {
       totalGoalsBalanceCents += bal;
+    }
+  }
+
+  // Reclassifica lançamentos de vale registrados em contas principais para manter os saldos separados
+  for (const tx of transactions) {
+    if (tx.competence_month > monthKey) continue;
+    const originAcc = accountById.get(tx.account_id);
+    if (!originAcc || originAcc.type === 'benefit') continue;
+    const cat = tx.category_id ? catById.get(tx.category_id) : undefined;
+    if (!isBenefitTransaction(tx, originAcc, cat)) continue;
+    const signed = tx.type === 'income' ? tx.amount_cents : -tx.amount_cents;
+    projectedBenefitBalanceCents += signed;
+    if (tx.status === 'paid') {
+      realizedBenefitBalanceCents += signed;
+      if (
+        originAcc.type === 'checking' ||
+        originAcc.type === 'cash' ||
+        originAcc.type === 'credit_card'
+      ) {
+        realizedCashBalanceCents -= signed;
+      }
     }
   }
 
@@ -191,6 +246,8 @@ export function calculateMonthlySummary(
     cashExpensePaidCents,
     cashExpensePendingCents,
     benefitIncomeCents,
+    benefitIncomePaidCents,
+    benefitIncomePendingCents,
     benefitExpensePaidCents,
     benefitExpensePendingCents,
     savedToGoalsCents,
@@ -199,6 +256,7 @@ export function calculateMonthlySummary(
     freeSurplusPlannedCents,
     realizedCashBalanceCents,
     realizedBenefitBalanceCents,
+    projectedBenefitBalanceCents,
     totalGoalsBalanceCents,
   };
 }
@@ -225,9 +283,11 @@ export function calculateCashFlowSeries(
   monthsCount: number,
   accounts: Account[],
   transactions: Transaction[],
-  scope: ExpenseScope = 'all'
+  scope: ExpenseScope = 'all',
+  categories: Category[] = []
 ): CashFlowSeriesPoint[] {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const points: CashFlowSeriesPoint[] = [];
   let runningCents = 0;
 
@@ -240,7 +300,8 @@ export function calculateCashFlowSeries(
       if (tx.competence_month !== monthKey) continue;
       if (tx.type === 'transfer') continue;
       const acc = accountById.get(tx.account_id);
-      if (!matchesExpenseScope(acc?.type, scope)) continue;
+      const cat = tx.category_id ? catById.get(tx.category_id) : undefined;
+      if (!matchesExpenseScope(isBenefitTransaction(tx, acc, cat), scope)) continue;
       if (tx.type === 'income') inc += tx.amount_cents;
       else if (tx.type === 'expense') exp += tx.amount_cents;
     }
@@ -294,9 +355,9 @@ export function calculateExpenseByCategory(
     if (tx.competence_month !== monthKey) continue;
     if (tx.type !== 'expense') continue;
     const acc = accMap.get(tx.account_id);
-    if (!includeBenefit && acc?.type === 'benefit') continue;
-
     const cat = tx.category_id ? catMap.get(tx.category_id) : undefined;
+    if (!includeBenefit && isBenefitTransaction(tx, acc, cat)) continue;
+
     const key = cat?.id ?? 'uncategorized';
     const current = bucket.get(key) ?? {
       name: cat?.name ?? 'Sem categoria',
@@ -348,24 +409,26 @@ export function calculatePeriodSummary(
   anchorMonthKey: string,
   anchorYear: number,
   accounts: Account[],
-  transactions: Transaction[]
+  transactions: Transaction[],
+  categories: Category[] = []
 ): MonthlySummary {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
-  const balances = calculateAccountBalances(
-    accounts,
-    transactions,
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  const upToMonth =
     granularity === 'month'
       ? anchorMonthKey
       : granularity === 'year'
         ? `${anchorYear}-12`
-        : undefined
-  );
+        : undefined;
+  const balances = calculateAccountBalances(accounts, transactions, upToMonth);
 
   let cashIncomePaidCents = 0;
   let cashIncomePendingCents = 0;
   let cashExpensePaidCents = 0;
   let cashExpensePendingCents = 0;
   let benefitIncomeCents = 0;
+  let benefitIncomePaidCents = 0;
+  let benefitIncomePendingCents = 0;
   let benefitExpensePaidCents = 0;
   let benefitExpensePendingCents = 0;
   let savedToGoalsCents = 0;
@@ -388,16 +451,20 @@ export function calculatePeriodSummary(
     const destAcc = tx.destination_account_id
       ? accountById.get(tx.destination_account_id)
       : undefined;
+    const cat = tx.category_id ? catById.get(tx.category_id) : undefined;
+    const isBenefit = isBenefitTransaction(tx, originAcc, cat);
 
     if (tx.type === 'income') {
-      if (originAcc?.type === 'benefit') {
+      if (isBenefit) {
         benefitIncomeCents += tx.amount_cents;
+        if (tx.status === 'paid') benefitIncomePaidCents += tx.amount_cents;
+        else benefitIncomePendingCents += tx.amount_cents;
       } else if (originAcc?.type !== 'savings_goal') {
         if (tx.status === 'paid') cashIncomePaidCents += tx.amount_cents;
         else cashIncomePendingCents += tx.amount_cents;
       }
     } else if (tx.type === 'expense') {
-      if (originAcc?.type === 'benefit') {
+      if (isBenefit) {
         if (tx.status === 'paid') benefitExpensePaidCents += tx.amount_cents;
         else benefitExpensePendingCents += tx.amount_cents;
       } else {
@@ -414,17 +481,42 @@ export function calculatePeriodSummary(
 
   let realizedCashBalanceCents = 0;
   let realizedBenefitBalanceCents = 0;
+  let projectedBenefitBalanceCents = 0;
   let totalGoalsBalanceCents = 0;
 
   for (const acc of accounts) {
     if (acc.archived_at) continue;
-    const bal = balances.get(acc.id)?.realizedBalanceCents ?? 0;
+    const info = balances.get(acc.id);
+    const bal = info?.realizedBalanceCents ?? 0;
+    const proj = info?.projectedBalanceCents ?? 0;
     if (acc.type === 'checking' || acc.type === 'cash' || acc.type === 'credit_card') {
       realizedCashBalanceCents += bal;
     } else if (acc.type === 'benefit') {
       realizedBenefitBalanceCents += bal;
+      projectedBenefitBalanceCents += proj;
     } else if (acc.type === 'savings_goal') {
       totalGoalsBalanceCents += bal;
+    }
+  }
+
+  // Reclassifica lançamentos de vale registrados em contas principais para manter os saldos separados
+  for (const tx of transactions) {
+    if (upToMonth && tx.competence_month > upToMonth) continue;
+    const originAcc = accountById.get(tx.account_id);
+    if (!originAcc || originAcc.type === 'benefit') continue;
+    const cat = tx.category_id ? catById.get(tx.category_id) : undefined;
+    if (!isBenefitTransaction(tx, originAcc, cat)) continue;
+    const signed = tx.type === 'income' ? tx.amount_cents : -tx.amount_cents;
+    projectedBenefitBalanceCents += signed;
+    if (tx.status === 'paid') {
+      realizedBenefitBalanceCents += signed;
+      if (
+        originAcc.type === 'checking' ||
+        originAcc.type === 'cash' ||
+        originAcc.type === 'credit_card'
+      ) {
+        realizedCashBalanceCents -= signed;
+      }
     }
   }
 
@@ -441,6 +533,8 @@ export function calculatePeriodSummary(
     cashExpensePaidCents,
     cashExpensePendingCents,
     benefitIncomeCents,
+    benefitIncomePaidCents,
+    benefitIncomePendingCents,
     benefitExpensePaidCents,
     benefitExpensePendingCents,
     savedToGoalsCents,
@@ -449,6 +543,7 @@ export function calculatePeriodSummary(
     freeSurplusPlannedCents,
     realizedCashBalanceCents,
     realizedBenefitBalanceCents,
+    projectedBenefitBalanceCents,
     totalGoalsBalanceCents,
   };
 }
@@ -486,9 +581,9 @@ export function calculatePeriodCategoryExpenses(
     }
     if (tx.type !== 'expense') continue;
     const acc = accMap.get(tx.account_id);
-    if (!matchesExpenseScope(acc?.type, scope)) continue;
-
     const cat = tx.category_id ? catMap.get(tx.category_id) : undefined;
+    if (!matchesExpenseScope(isBenefitTransaction(tx, acc, cat), scope)) continue;
+
     const key = cat?.id ?? 'uncategorized';
     const current = bucket.get(key) ?? {
       name: cat?.name ?? uncategorizedLabel,
@@ -554,7 +649,7 @@ export function calculatePeriodPaymentMethodExpenses(
     }
     if (tx.type !== 'expense') continue;
     const acc = accMap.get(tx.account_id);
-    if (!matchesExpenseScope(acc?.type, scope)) continue;
+    if (!matchesExpenseScope(isBenefitTransaction(tx, acc), scope)) continue;
 
     const method: PaymentMethod = tx.payment_method || 'other';
     const current = bucket.get(method) ?? { totalCents: 0, count: 0 };
@@ -594,7 +689,7 @@ export function calculateAccountSnapshotSlices(
   scope: ExpenseScope = 'all'
 ): AccountSnapshotSlice[] {
   return accounts
-    .filter((a) => !a.archived_at && matchesExpenseScope(a.type, scope))
+    .filter((a) => !a.archived_at && matchesExpenseScope(a.type === 'benefit', scope))
     .map((a) => {
       const info = balances.get(a.id);
       const realizedCents = info?.realizedBalanceCents ?? a.initial_balance_cents;
@@ -618,9 +713,11 @@ export function calculateYearMonthlyFlow(
   accounts: Account[],
   transactions: Transaction[],
   lang: Language,
-  scope: ExpenseScope = 'all'
+  scope: ExpenseScope = 'all',
+  categories: Category[] = []
 ): CashFlowSeriesPoint[] {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
+  const catById = new Map(categories.map((c) => [c.id, c]));
   const points: CashFlowSeriesPoint[] = [];
   let runningCents = 0;
 
@@ -633,7 +730,8 @@ export function calculateYearMonthlyFlow(
       if (tx.competence_month !== monthKey) continue;
       if (tx.type === 'transfer') continue;
       const acc = accountById.get(tx.account_id);
-      if (!matchesExpenseScope(acc?.type, scope)) continue;
+      const cat = tx.category_id ? catById.get(tx.category_id) : undefined;
+      if (!matchesExpenseScope(isBenefitTransaction(tx, acc, cat), scope)) continue;
       if (tx.type === 'income') inc += tx.amount_cents;
       else if (tx.type === 'expense') exp += tx.amount_cents;
     }
