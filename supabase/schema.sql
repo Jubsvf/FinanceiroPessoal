@@ -383,5 +383,30 @@ alter table public.recurrence_rules
   add column if not exists created_at timestamptz not null default timezone('utc', now()),
   add column if not exists updated_at timestamptz not null default timezone('utc', now());
 
+-- Remove NOT NULL de colunas antigas (ex.: start_month) que não são mais enviadas pelo app
+do $$
+declare
+  col record;
+begin
+  for col in
+    select column_name
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'recurrence_rules'
+      and is_nullable = 'NO'
+      and column_default is null
+      and column_name not in (
+        'id', 'user_id', 'type', 'description', 'amount_cents',
+        'day_of_month', 'start_date', 'competence_offset_months',
+        'account_id', 'payment_method', 'active', 'created_at', 'updated_at'
+      )
+  loop
+    execute format(
+      'alter table public.recurrence_rules alter column %I drop not null',
+      col.column_name
+    );
+  end loop;
+end $$;
+
 notify pgrst, 'reload schema';
 
