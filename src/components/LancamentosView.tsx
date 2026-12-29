@@ -75,7 +75,10 @@ export function LancamentosView({
   const filtered = useMemo(() => {
     const q = normalizeText(filters.searchQuery);
     const list = transactions.filter((tx) => {
-      if (filters.monthKey !== 'ALL' && tx.competence_month !== filters.monthKey) {
+      if (
+        filters.monthKey !== 'ALL' &&
+        (tx.competence_month ?? '').slice(0, 7) !== filters.monthKey.slice(0, 7)
+      ) {
         return false;
       }
       if (filters.type !== 'ALL' && tx.type !== filters.type) {
@@ -293,8 +296,26 @@ export function LancamentosView({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="px-5 py-12 text-center text-sm text-[#625F53] dark:text-[#A1A5B0]">
-            {t.empty}
+          <div className="px-5 py-12 text-center space-y-3">
+            <p className="text-sm text-[#625F53] dark:text-[#A1A5B0]">
+              {transactions.length > 0 && hasFilters
+                ? lang === 'en'
+                  ? `No transactions match the current filter (${transactions.length} saved in total).`
+                  : `Nenhum lançamento neste filtro (${transactions.length} salvo${transactions.length === 1 ? '' : 's'} no total).`
+                : t.empty}
+            </p>
+            {transactions.length > 0 && hasFilters && (
+              <button
+                type="button"
+                onClick={onResetFilters}
+                className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] rounded-lg cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                {lang === 'en'
+                  ? 'Show all transactions'
+                  : 'Mostrar todos os lançamentos'}
+              </button>
+            )}
           </div>
         ) : (
           <div className="divide-y divide-[#E8E0D1] dark:divide-[#252730]">

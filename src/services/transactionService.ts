@@ -92,6 +92,39 @@ function normalizeUuid(value: string | null | undefined): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function normalizeDateOnly(value: string | null | undefined): string | null {
+  if (!value || typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : trimmed;
+}
+
+function normalizeCompetenceMonth(
+  value: string | null | undefined,
+  fallbackDate?: string | null
+): string {
+  if (typeof value === 'string') {
+    const match = value.trim().match(/^(\d{4}-\d{2})/);
+    if (match) return match[1];
+  }
+  if (typeof fallbackDate === 'string') {
+    const match = fallbackDate.trim().match(/^(\d{4}-\d{2})/);
+    if (match) return match[1];
+  }
+  return new Date().toISOString().slice(0, 7);
+}
+
+function normalizeTransactionRow(tx: Transaction): Transaction {
+  const txDate = normalizeDateOnly(tx.transaction_date) ?? tx.transaction_date;
+  return {
+    ...tx,
+    transaction_date: txDate,
+    competence_month: normalizeCompetenceMonth(tx.competence_month, txDate),
+    due_date: normalizeDateOnly(tx.due_date),
+    paid_at: normalizeDateOnly(tx.paid_at),
+  };
+}
+
 /**
  * Prepara uma transação para insert no Supabase:
  * - Remove id/created_at/updated_at para usar os defaults do PostgreSQL (gen_random_uuid / utc now).
@@ -375,7 +408,9 @@ export const transactionService = {
     let accounts = (accRes.data ?? []) as Account[];
     let categories = (catRes.data ?? []) as Category[];
     const recurrenceRules = (recRes.data ?? []) as RecurrenceRule[];
-    let transactions = (txRes.data ?? []) as Transaction[];
+    let transactions = ((txRes.data ?? []) as Transaction[]).map(
+      normalizeTransactionRow
+    );
 
     // Preserva prazos salvos localmente se a coluna target_date ainda não existir no Supabase
     const localDeadlines = readGoalDeadlines();
@@ -438,7 +473,7 @@ export const transactionService = {
       if (!upsertRes.error && upsertRes.data) {
         transactions = sortTransactions([
           ...transactions,
-          ...(upsertRes.data as Transaction[]),
+          ...(upsertRes.data as Transaction[]).map(normalizeTransactionRow),
         ]);
       } else {
         // Fallback: recarrega se houve corrida concorrente de duas abas
@@ -448,7 +483,9 @@ export const transactionService = {
           .order('competence_month', { ascending: false })
           .order('transaction_date', { ascending: false });
         if (!reload.error && reload.data) {
-          transactions = reload.data as Transaction[];
+          transactions = (reload.data as Transaction[]).map(
+            normalizeTransactionRow
+          );
         }
       }
     }

@@ -201,7 +201,6 @@ export default function App() {
 
   const [filters, setFilters] = useState<FilterState>({
     ...EMPTY_FILTERS,
-    monthKey: currentCompetenceMonth(),
   });
 
   // Modais
@@ -438,7 +437,11 @@ export default function App() {
 
   const availableMonths = useMemo(() => {
     const set = new Set<string>([selectedMonth, currentCompetenceMonth()]);
-    transactions.forEach((tx) => set.add(tx.competence_month));
+    transactions.forEach((tx) => {
+      if (tx.competence_month) {
+        set.add(tx.competence_month.slice(0, 7));
+      }
+    });
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [transactions, selectedMonth]);
 
@@ -465,6 +468,36 @@ export default function App() {
   }) => {
     const created = await transactionService.createTransaction(payload);
     await reloadWorkspace();
+    const createdMonth = payload.draft.competence_month.slice(0, 7);
+    setFilters((prev) => {
+      const next = { ...prev };
+      if (next.monthKey !== 'ALL' && next.monthKey !== createdMonth) {
+        next.monthKey = createdMonth;
+      }
+      if (next.type !== 'ALL' && next.type !== payload.draft.type) {
+        next.type = 'ALL';
+      }
+      if (
+        next.accountId !== 'ALL' &&
+        next.accountId !== payload.draft.account_id &&
+        next.accountId !== payload.draft.destination_account_id
+      ) {
+        next.accountId = 'ALL';
+      }
+      if (
+        next.categoryId !== 'ALL' &&
+        next.categoryId !== payload.draft.category_id
+      ) {
+        next.categoryId = 'ALL';
+      }
+      if (next.status !== 'ALL' && next.status !== payload.draft.status) {
+        next.status = 'ALL';
+      }
+      if (next.searchQuery.trim().length > 0) {
+        next.searchQuery = '';
+      }
+      return next;
+    });
     if (created.length > 1 && payload.installment?.enabled) {
       showToast(
         lang === 'en'
@@ -880,9 +913,6 @@ export default function App() {
         activeView={activeView}
         onSelectView={(v) => {
           setActiveView(v);
-          if (v === 'lancamentos' && filters.monthKey === 'ALL') {
-            setFilters((f) => ({ ...f, monthKey: selectedMonth }));
-          }
         }}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
