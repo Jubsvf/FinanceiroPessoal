@@ -29,26 +29,26 @@ export class ErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center p-6 bg-[#F3EDE2] dark:bg-[#0F140E] text-[#1F211B] dark:text-[#EAF0E7]">
-          <div className="max-w-md w-full rounded-2xl bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] p-6 space-y-4 shadow-sm">
+        <div className="min-h-screen flex items-center justify-center p-6 bg-[#F3EDE2] dark:bg-[#0E0F12] text-[#1F211B] dark:text-[#F1F2F4]">
+          <div className="max-w-md w-full rounded-2xl bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] p-6 space-y-4 shadow-sm">
             <h1 className="text-base font-semibold">
               Algo deu errado ao exibir esta tela
             </h1>
-            <p className="text-xs text-[#625F53] dark:text-[#9BA896] break-words">
+            <p className="text-xs text-[#625F53] dark:text-[#A1A5B0] break-words">
               {this.state.message}
             </p>
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => this.setState({ hasError: false, message: '' })}
-                className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-lg cursor-pointer"
+                className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] rounded-lg cursor-pointer"
               >
                 Tentar novamente
               </button>
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="h-9 px-4 text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7] bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-lg cursor-pointer"
+                className="h-9 px-4 text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4] bg-[#EFE9DC] dark:bg-[#111216] border border-[#DFD6C5] dark:border-[#323540] rounded-lg cursor-pointer"
               >
                 Recarregar
               </button>

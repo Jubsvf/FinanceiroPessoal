@@ -58,7 +58,7 @@ export function ColorPalettePicker({
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-[#625F53] dark:text-[#9BA896]">
+        <span className="text-xs text-[#625F53] dark:text-[#A1A5B0]">
           {t.palette}
         </span>
         <select
@@ -77,7 +77,7 @@ export function ColorPalettePicker({
               onChange(nextPalette.colors[0]);
             }
           }}
-          className="h-8 px-2.5 text-xs bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-lg text-[#1F211B] dark:text-[#EAF0E7] cursor-pointer"
+          className="h-8 px-2.5 text-xs bg-[#EFE9DC] dark:bg-[#111216] border border-[#DFD6C5] dark:border-[#323540] rounded-lg text-[#1F211B] dark:text-[#F1F2F4] cursor-pointer"
         >
           {COLOR_PALETTES.map((p) => (
             <option key={p.id} value={p.id}>
@@ -86,15 +86,15 @@ export function ColorPalettePicker({
           ))}
         </select>
 
-        <label className="inline-flex items-center gap-1.5 text-xs text-[#625F53] dark:text-[#9BA896] cursor-pointer ml-auto">
+        <label className="inline-flex items-center gap-1.5 text-xs text-[#625F53] dark:text-[#A1A5B0] cursor-pointer ml-auto">
           <span>{t.custom}</span>
           <input
             type="color"
             value={normalizedHex}
             onChange={(e) => onChange(normalizeHex(e.target.value))}
-            className="h-7 w-8 rounded-md border border-[#DFD6C5] dark:border-[#2F3B2D] bg-transparent cursor-pointer p-0.5"
+            className="h-7 w-8 rounded-md border border-[#DFD6C5] dark:border-[#323540] bg-transparent cursor-pointer p-0.5"
           />
-          <span className="font-mono text-[11px] uppercase text-[#1F211B] dark:text-[#EAF0E7]">
+          <span className="font-mono text-[11px] uppercase text-[#1F211B] dark:text-[#F1F2F4]">
             {normalizedHex}
           </span>
         </label>
@@ -112,7 +112,7 @@ export function ColorPalettePicker({
               title={c.toUpperCase()}
               className={`h-6 w-6 rounded-full transition-transform cursor-pointer ${
                 isActive
-                  ? 'ring-2 ring-offset-2 ring-[#3F5A36] dark:ring-[#86C976] ring-offset-[#FAF6EE] dark:ring-offset-[#171E16] scale-110'
+                  ? 'ring-2 ring-offset-2 ring-[#3F5A36] dark:ring-[#93C5FD] ring-offset-[#FAF6EE] dark:ring-offset-[#16171B] scale-110'
                   : 'hover:scale-105'
               }`}
               style={{ backgroundColor: c }}

@@ -270,7 +270,7 @@ export function CaixinhasView({
   };
 
   const inputCls =
-    'w-full h-10 px-3 text-sm bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl text-[#1F211B] dark:text-[#EAF0E7] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none';
+    'w-full h-10 px-3 text-sm bg-[#EFE9DC] dark:bg-[#111216] border border-[#DFD6C5] dark:border-[#323540] rounded-xl text-[#1F211B] dark:text-[#F1F2F4] focus:bg-[#FAF6EE] dark:focus:bg-[#16171B] focus:border-[#3F5A36] dark:focus:border-[#60A5FA] focus:outline-none';
 
   const deletingBalanceCents = deletingGoal
     ? (balances.get(deletingGoal.id)?.realizedBalanceCents ?? 0)
@@ -280,14 +280,14 @@ export function CaixinhasView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-[#625F53] dark:text-[#9BA896]">
+          <p className="text-xs text-[#625F53] dark:text-[#A1A5B0]">
             {t.totalSaved}
           </p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-[#23331E] dark:text-[#DCE8D6] tabular-nums">
+          <p className="mt-1 font-mono text-2xl font-semibold text-[#23331E] dark:text-[#F1F2F4] tabular-nums">
             {formatCentsBRL(totalSavedCents)}
           </p>
           {totalGoalTargetCents > 0 && (
-            <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-0.5 tabular-nums">
+            <p className="text-xs text-[#625F53] dark:text-[#A1A5B0] mt-0.5 tabular-nums">
               {t.totalTarget} {formatCentsBRL(totalGoalTargetCents)}
             </p>
           )}
@@ -296,7 +296,7 @@ export function CaixinhasView({
         <button
           type="button"
           onClick={() => (showForm ? setShowForm(false) : openCreateForm())}
-          className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-xl cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] rounded-xl cursor-pointer whitespace-nowrap"
         >
           <Plus className="h-4 w-4" />
           {showForm ? t.close : t.newGoal}
@@ -306,10 +306,10 @@ export function CaixinhasView({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 space-y-4"
+          className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
+            <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#F1F2F4]">
               {editingGoal ? t.editTitle : t.createTitle}
             </h3>
             <button
@@ -319,7 +319,7 @@ export function CaixinhasView({
                 setEditingGoal(null);
               }}
               aria-label={t.close}
-              className="p-1 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
+              className="p-1 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -333,7 +333,7 @@ export function CaixinhasView({
             <div className="space-y-1">
               <label
                 htmlFor="goal-name"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.name}
               </label>
@@ -352,7 +352,7 @@ export function CaixinhasView({
               <div className="space-y-1">
                 <label
                   htmlFor="goal-init"
-                  className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                  className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
                 >
                   {t.saved}
                 </label>
@@ -371,7 +371,7 @@ export function CaixinhasView({
             <div className="space-y-1">
               <label
                 htmlFor="goal-target"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.target}
               </label>
@@ -389,7 +389,7 @@ export function CaixinhasView({
             <div className="space-y-1">
               <label
                 htmlFor="goal-deadline"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.deadline}
               </label>
@@ -412,14 +412,14 @@ export function CaixinhasView({
                 setShowForm(false);
                 setEditingGoal(null);
               }}
-              className="h-9 px-3.5 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
+              className="h-9 px-3.5 text-xs font-medium text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
             >
               {t.close}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] disabled:opacity-50 rounded-lg cursor-pointer"
+              className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-50 rounded-lg cursor-pointer"
             >
               {saving
                 ? isEn
@@ -440,12 +440,12 @@ export function CaixinhasView({
       )}
 
       {goals.length === 0 ? (
-        <div className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-10 text-center">
-          <PiggyBank className="h-8 w-8 text-[#9E9583] dark:text-[#5F6E5B] mx-auto mb-2.5" />
-          <p className="text-sm font-medium text-[#1F211B] dark:text-[#EAF0E7]">
+        <div className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-10 text-center">
+          <PiggyBank className="h-8 w-8 text-[#9E9583] dark:text-[#787D8A] mx-auto mb-2.5" />
+          <p className="text-sm font-medium text-[#1F211B] dark:text-[#F1F2F4]">
             {t.emptyTitle}
           </p>
-          <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-1">
+          <p className="text-xs text-[#625F53] dark:text-[#A1A5B0] mt-1">
             {t.emptySub}
           </p>
         </div>
@@ -476,7 +476,7 @@ export function CaixinhasView({
             return (
               <article
                 key={goal.id}
-                className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 flex flex-col justify-between gap-4"
+                className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-5 flex flex-col justify-between gap-4"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -487,15 +487,15 @@ export function CaixinhasView({
                           style={{ backgroundColor: goal.color }}
                           aria-hidden="true"
                         />
-                        <h3 className="text-base font-semibold text-[#1F211B] dark:text-[#EAF0E7] truncate">
+                        <h3 className="text-base font-semibold text-[#1F211B] dark:text-[#F1F2F4] truncate">
                           {goal.name}
                         </h3>
                       </div>
-                      <p className="mt-2 font-mono text-2xl font-semibold text-[#1F211B] dark:text-[#EAF0E7] tabular-nums">
+                      <p className="mt-2 font-mono text-2xl font-semibold text-[#1F211B] dark:text-[#F1F2F4] tabular-nums">
                         {formatCentsBRL(bal)}
                       </p>
                       {goal.target_date && (
-                        <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#625F53] dark:text-[#9BA896] tabular-nums">
+                        <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
                           <Calendar className="h-3.5 w-3.5 shrink-0" />
                           <span>
                             {t.dueLabel} {formatISODateBR(goal.target_date)}
@@ -514,7 +514,7 @@ export function CaixinhasView({
                         <button
                           type="button"
                           onClick={() => onDeposit(goal.id)}
-                          className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#23331E] dark:text-[#D5E6CE] bg-[#E8EDE2] dark:bg-[#22301E] hover:bg-[#DBE3D2] dark:hover:bg-[#2D3E28] rounded-lg cursor-pointer"
+                          className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#23331E] dark:text-[#E5E7EB] bg-[#E8EDE2] dark:bg-[#22252E] hover:bg-[#DBE3D2] dark:hover:bg-[#2F3340] rounded-lg cursor-pointer"
                         >
                           <ArrowDownLeft className="h-3.5 w-3.5" />
                           {t.deposit}
@@ -522,7 +522,7 @@ export function CaixinhasView({
                         <button
                           type="button"
                           onClick={() => onWithdraw(goal.id)}
-                          className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#625F53] dark:text-[#9BA896] bg-[#EFE9DC] dark:bg-[#111710] hover:bg-[#E4DCCB] dark:hover:bg-[#232D21] rounded-lg cursor-pointer"
+                          className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#625F53] dark:text-[#A1A5B0] bg-[#EFE9DC] dark:bg-[#111216] hover:bg-[#E4DCCB] dark:hover:bg-[#262933] rounded-lg cursor-pointer"
                         >
                           <ArrowUpRight className="h-3.5 w-3.5" />
                           {t.withdraw}
@@ -533,7 +533,7 @@ export function CaixinhasView({
                           type="button"
                           onClick={() => openEditForm(goal)}
                           aria-label={`${t.edit} ${goal.name}`}
-                          className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#3F5A36] dark:hover:text-[#86C976] rounded-lg cursor-pointer"
+                          className="p-1.5 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#3F5A36] dark:hover:text-[#93C5FD] rounded-lg cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -541,7 +541,7 @@ export function CaixinhasView({
                           type="button"
                           onClick={() => openDeleteModal(goal)}
                           aria-label={`${t.delete} ${goal.name}`}
-                          className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
+                          className="p-1.5 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -551,7 +551,7 @@ export function CaixinhasView({
 
                   {target && pct !== null && (
                     <div className="mt-4">
-                      <div className="h-2 w-full bg-[#E8E0D1] dark:bg-[#273125] rounded-full overflow-hidden">
+                      <div className="h-2 w-full bg-[#E8E0D1] dark:bg-[#282A33] rounded-full overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-300"
                           style={{
@@ -560,7 +560,7 @@ export function CaixinhasView({
                           }}
                         />
                       </div>
-                      <p className="mt-1.5 text-xs text-[#625F53] dark:text-[#9BA896] tabular-nums">
+                      <p className="mt-1.5 text-xs text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
                         {formatPercentage(pct, 1)} {t.ofGoal}{' '}
                         {formatCentsBRL(target)}
                         {missing > 0 ? (
@@ -580,12 +580,12 @@ export function CaixinhasView({
                 </div>
 
                 {/* Movimentações recentes */}
-                <div className="pt-3 border-t border-[#E8E0D1] dark:border-[#242E22]">
-                  <p className="text-[11px] font-medium text-[#625F53] dark:text-[#9BA896] mb-2">
+                <div className="pt-3 border-t border-[#E8E0D1] dark:border-[#252730]">
+                  <p className="text-[11px] font-medium text-[#625F53] dark:text-[#A1A5B0] mb-2">
                     {t.recentMoves}
                   </p>
                   {movements.length === 0 ? (
-                    <p className="text-xs text-[#8A8474] dark:text-[#6B7767]">
+                    <p className="text-xs text-[#8A8474] dark:text-[#7B808E]">
                       {t.noMoves}
                     </p>
                   ) : (
@@ -599,7 +599,7 @@ export function CaixinhasView({
                             key={m.id}
                             className="flex items-center justify-between gap-2 text-xs tabular-nums"
                           >
-                            <span className="text-[#625F53] dark:text-[#9BA896] truncate">
+                            <span className="text-[#625F53] dark:text-[#A1A5B0] truncate">
                               <span className="font-mono text-[11px]">
                                 {formatISODateBR(m.transaction_date)}
                               </span>{' '}
@@ -640,11 +640,11 @@ export function CaixinhasView({
             onClick={() => setDeletingGoal(null)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-md bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-2xl shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#DFD6C5] dark:border-[#2A3528] flex items-center justify-between gap-3">
+          <div className="relative z-10 w-full max-w-md bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-2xl shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#DFD6C5] dark:border-[#282A33] flex items-center justify-between gap-3">
               <h2
                 id="del-goal-title"
-                className="text-base font-semibold text-[#1F211B] dark:text-[#EAF0E7]"
+                className="text-base font-semibold text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.deleteTitle}
               </h2>
@@ -652,15 +652,15 @@ export function CaixinhasView({
                 type="button"
                 onClick={() => setDeletingGoal(null)}
                 aria-label={t.close}
-                className="p-1 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
+                className="p-1 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="px-5 py-4 space-y-3.5 text-xs">
-              <p className="text-[#625F53] dark:text-[#9BA896] leading-relaxed">
-                <span className="font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
+              <p className="text-[#625F53] dark:text-[#A1A5B0] leading-relaxed">
+                <span className="font-semibold text-[#1F211B] dark:text-[#F1F2F4]">
                   {deletingGoal.name}
                 </span>
                 {deletingBalanceCents > 0 ? (
@@ -677,7 +677,7 @@ export function CaixinhasView({
                 <div className="space-y-1">
                   <label
                     htmlFor="refund-acc"
-                    className="block font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                    className="block font-medium text-[#1F211B] dark:text-[#F1F2F4]"
                   >
                     {t.refundAccount}
                   </label>
@@ -703,11 +703,11 @@ export function CaixinhasView({
               )}
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#DFD6C5] dark:border-[#2A3528] bg-[#F3EDE2] dark:bg-[#131912] flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-[#DFD6C5] dark:border-[#282A33] bg-[#F3EDE2] dark:bg-[#131418] flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setDeletingGoal(null)}
-                className="h-9 px-4 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
+                className="h-9 px-4 text-xs font-medium text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
               >
                 {UI_TEXT[lang].more.cancel}
               </button>

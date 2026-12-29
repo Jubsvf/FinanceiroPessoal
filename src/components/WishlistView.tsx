@@ -285,30 +285,30 @@ export function WishlistView({
   };
 
   const inputCls =
-    'w-full h-10 px-3 text-sm bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl text-[#1F211B] dark:text-[#EAF0E7] placeholder:text-[#8A8474] dark:placeholder:text-[#6B7767] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none';
+    'w-full h-10 px-3 text-sm bg-[#EFE9DC] dark:bg-[#111216] border border-[#DFD6C5] dark:border-[#323540] rounded-xl text-[#1F211B] dark:text-[#F1F2F4] placeholder:text-[#8A8474] dark:placeholder:text-[#7B808E] focus:bg-[#FAF6EE] dark:focus:bg-[#16171B] focus:border-[#3F5A36] dark:focus:border-[#60A5FA] focus:outline-none';
 
   return (
     <div className="space-y-6">
       {!isDemo && isLocalFallback && (
         <div
           role="status"
-          className="rounded-xl bg-[#E8EDE2] dark:bg-[#1E2A1B] border border-[#C3CEB8] dark:border-[#33462F] px-4 py-2.5 text-xs text-[#23331E] dark:text-[#CBE3C0] flex items-center gap-2"
+          className="rounded-xl bg-[#E8EDE2] dark:bg-[#22252E] border border-[#C3CEB8] dark:border-[#363A46] px-4 py-2.5 text-xs text-[#23331E] dark:text-[#E5E7EB] flex items-center gap-2"
         >
-          <Info className="h-4 w-4 shrink-0 text-[#3F5A36] dark:text-[#86C976]" />
+          <Info className="h-4 w-4 shrink-0 text-[#3F5A36] dark:text-[#93C5FD]" />
           <span>{t.localNotice}</span>
         </div>
       )}
 
       {/* Cabeçalho e resumo */}
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="text-sm text-[#625F53] dark:text-[#9BA896] max-w-xl">
+        <p className="text-sm text-[#625F53] dark:text-[#A1A5B0] max-w-xl">
           {t.subtitle}
         </p>
 
         <button
           type="button"
           onClick={() => (showForm ? setShowForm(false) : openCreateForm())}
-          className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-xl cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] rounded-xl cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="h-4 w-4" />
           {showForm ? t.close : t.newItem}
@@ -317,41 +317,41 @@ export function WishlistView({
 
       {/* KPIs */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <article className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-4">
-          <p className="text-xs font-medium text-[#625F53] dark:text-[#9BA896]">
+        <article className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-4">
+          <p className="text-xs font-medium text-[#625F53] dark:text-[#A1A5B0]">
             {t.totalSaved}
           </p>
-          <p className="mt-1.5 font-mono text-xl font-semibold text-[#1F211B] dark:text-[#EAF0E7] tabular-nums">
+          <p className="mt-1.5 font-mono text-xl font-semibold text-[#1F211B] dark:text-[#F1F2F4] tabular-nums">
             {formatCentsBRL(totals.saved)}
           </p>
         </article>
-        <article className="bg-[#E8EDE2] dark:bg-[#22301E] border border-[#C3CEB8] dark:border-[#3A4D35] rounded-xl p-4">
-          <p className="text-xs font-medium text-[#23331E] dark:text-[#D5E6CE]">
+        <article className="bg-[#E8EDE2] dark:bg-[#22252E] border border-[#C3CEB8] dark:border-[#3B3F4D] rounded-xl p-4">
+          <p className="text-xs font-medium text-[#23331E] dark:text-[#E5E7EB]">
             {t.mainBalance}
           </p>
           <p
             className={`mt-1.5 font-mono text-xl font-semibold tabular-nums ${
               mainBalanceCents >= 0
-                ? 'text-[#23331E] dark:text-[#EAF0E7]'
+                ? 'text-[#23331E] dark:text-[#F1F2F4]'
                 : 'text-[#B91C1C] dark:text-[#F87171]'
             }`}
           >
             {formatCentsBRL(mainBalanceCents)}
           </p>
         </article>
-        <article className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-4">
-          <p className="text-xs font-medium text-[#625F53] dark:text-[#9BA896]">
+        <article className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-4">
+          <p className="text-xs font-medium text-[#625F53] dark:text-[#A1A5B0]">
             {t.totalGaveUp}
           </p>
           <p className="mt-1.5 font-mono text-xl font-semibold text-[#2E6F40] dark:text-[#6EE792] tabular-nums">
             {formatCentsBRL(totals.gaveUp)}
           </p>
         </article>
-        <article className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-4">
-          <p className="text-xs font-medium text-[#625F53] dark:text-[#9BA896]">
+        <article className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-4">
+          <p className="text-xs font-medium text-[#625F53] dark:text-[#A1A5B0]">
             {t.totalBought}
           </p>
-          <p className="mt-1.5 font-mono text-xl font-semibold text-[#625F53] dark:text-[#B4C7AC] tabular-nums">
+          <p className="mt-1.5 font-mono text-xl font-semibold text-[#625F53] dark:text-[#B8BCC6] tabular-nums">
             {formatCentsBRL(totals.bought)}
           </p>
         </article>
@@ -361,10 +361,10 @@ export function WishlistView({
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 space-y-4"
+          className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-5 space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
+            <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#F1F2F4]">
               {editingItem ? t.editTitle : t.createTitle}
             </h3>
             <button
@@ -374,7 +374,7 @@ export function WishlistView({
                 setEditingItem(null);
               }}
               aria-label={t.close}
-              className="p-1 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
+              className="p-1 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -384,7 +384,7 @@ export function WishlistView({
             <div className="sm:col-span-6 space-y-1">
               <label
                 htmlFor="wish-name"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.name}
               </label>
@@ -402,7 +402,7 @@ export function WishlistView({
             <div className="sm:col-span-3 space-y-1">
               <label
                 htmlFor="wish-price"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.price}
               </label>
@@ -421,7 +421,7 @@ export function WishlistView({
             <div className="sm:col-span-3 space-y-1">
               <label
                 htmlFor="wish-date"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.savedDate}
               </label>
@@ -440,7 +440,7 @@ export function WishlistView({
             <div className="space-y-1">
               <label
                 htmlFor="wish-url"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.link}
               </label>
@@ -457,7 +457,7 @@ export function WishlistView({
             <div className="space-y-1">
               <label
                 htmlFor="wish-notes"
-                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.notes}
               </label>
@@ -485,14 +485,14 @@ export function WishlistView({
                 setShowForm(false);
                 setEditingItem(null);
               }}
-              className="h-9 px-3.5 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
+              className="h-9 px-3.5 text-xs font-medium text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] disabled:opacity-50 rounded-lg cursor-pointer"
+              className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-50 rounded-lg cursor-pointer"
             >
               {saving
                 ? isEn
@@ -507,7 +507,7 @@ export function WishlistView({
       )}
 
       {/* Filtros */}
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#E8E0D1] dark:bg-[#1C241B] rounded-xl">
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#E8E0D1] dark:bg-[#1F2128] rounded-xl">
         {(
           [
             { id: 'all', label: t.filterAll },
@@ -522,8 +522,8 @@ export function WishlistView({
             onClick={() => setFilter(tab.id)}
             className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
               filter === tab.id
-                ? 'bg-[#FAF6EE] dark:bg-[#2A3926] text-[#1F211B] dark:text-[#EAF0E7] shadow-xs'
-                : 'text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7]'
+                ? 'bg-[#FAF6EE] dark:bg-[#2B2E39] text-[#1F211B] dark:text-[#F1F2F4] shadow-xs'
+                : 'text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-[#F1F2F4]'
             }`}
           >
             {tab.label}
@@ -533,12 +533,12 @@ export function WishlistView({
 
       {/* Lista */}
       {filteredItems.length === 0 ? (
-        <div className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-10 text-center">
-          <Heart className="h-8 w-8 text-[#9E9583] dark:text-[#5F6E5B] mx-auto mb-2.5" />
-          <p className="text-sm font-medium text-[#1F211B] dark:text-[#EAF0E7]">
+        <div className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-10 text-center">
+          <Heart className="h-8 w-8 text-[#9E9583] dark:text-[#787D8A] mx-auto mb-2.5" />
+          <p className="text-sm font-medium text-[#1F211B] dark:text-[#F1F2F4]">
             {t.emptyTitle}
           </p>
-          <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-1">
+          <p className="text-xs text-[#625F53] dark:text-[#A1A5B0] mt-1">
             {t.emptySub}
           </p>
         </div>
@@ -560,7 +560,7 @@ export function WishlistView({
             return (
               <article
                 key={item.id}
-                className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 flex flex-col justify-between gap-4"
+                className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-5 flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-start justify-between gap-3">
@@ -568,13 +568,13 @@ export function WishlistView({
                       <h3
                         className={`text-base font-semibold truncate ${
                           item.status === 'gave_up'
-                            ? 'line-through text-[#625F53] dark:text-[#7A8775]'
-                            : 'text-[#1F211B] dark:text-[#EAF0E7]'
+                            ? 'line-through text-[#625F53] dark:text-[#8A8F9D]'
+                            : 'text-[#1F211B] dark:text-[#F1F2F4]'
                         }`}
                       >
                         {item.name}
                       </h3>
-                      <p className="mt-1 text-xs text-[#625F53] dark:text-[#9BA896] tabular-nums">
+                      <p className="mt-1 text-xs text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
                         <span className="font-mono">
                           {formatISODateBR(item.saved_date)}
                         </span>
@@ -585,7 +585,7 @@ export function WishlistView({
                               ? 'text-[#2E6F40] dark:text-[#6EE792] font-medium'
                               : item.status === 'gave_up'
                                 ? 'text-[#8C6D46] dark:text-[#D4B483]'
-                                : 'text-[#3F5A36] dark:text-[#86C976] font-medium'
+                                : 'text-[#3F5A36] dark:text-[#93C5FD] font-medium'
                           }
                         >
                           {isBought
@@ -597,20 +597,20 @@ export function WishlistView({
                       </p>
                     </div>
 
-                    <p className="font-mono text-lg font-semibold text-[#1F211B] dark:text-[#EAF0E7] tabular-nums shrink-0">
+                    <p className="font-mono text-lg font-semibold text-[#1F211B] dark:text-[#F1F2F4] tabular-nums shrink-0">
                       {formatCentsBRL(item.price_cents)}
                     </p>
                   </div>
 
                   {isSaved && (
                     <div className="space-y-1">
-                      <div className="h-1.5 w-full bg-[#E8E0D1] dark:bg-[#273125] rounded-full overflow-hidden">
+                      <div className="h-1.5 w-full bg-[#E8E0D1] dark:bg-[#282A33] rounded-full overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-[#3F5A36] dark:bg-[#6EA861] transition-all duration-300"
+                          className="h-full rounded-full bg-[#3F5A36] dark:bg-[#60A5FA] transition-all duration-300"
                           style={{ width: `${progressPct}%` }}
                         />
                       </div>
-                      <p className="text-[11px] text-[#625F53] dark:text-[#9BA896] tabular-nums">
+                      <p className="text-[11px] text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
                         {remaining === 0
                           ? isEn
                             ? 'You already have enough in your main balance.'
@@ -623,7 +623,7 @@ export function WishlistView({
                   )}
 
                   {item.notes && (
-                    <p className="text-xs text-[#625F53] dark:text-[#9BA896] leading-relaxed">
+                    <p className="text-xs text-[#625F53] dark:text-[#A1A5B0] leading-relaxed">
                       {item.notes}
                     </p>
                   )}
@@ -633,7 +633,7 @@ export function WishlistView({
                       href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5A36] dark:text-[#86C976] hover:underline underline-offset-4 break-all"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#3F5A36] dark:text-[#93C5FD] hover:underline underline-offset-4 break-all"
                     >
                       <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                       <span>{t.openLink}</span>
@@ -642,14 +642,14 @@ export function WishlistView({
                 </div>
 
                 {/* Ações */}
-                <div className="pt-3 border-t border-[#E8E0D1] dark:border-[#242E22] flex flex-wrap items-center justify-between gap-2">
+                <div className="pt-3 border-t border-[#E8E0D1] dark:border-[#252730] flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {isSaved ? (
                       <>
                         <button
                           type="button"
                           onClick={() => openBuyModal(item)}
-                          className="inline-flex items-center gap-1 h-8 px-3 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-lg cursor-pointer"
+                          className="inline-flex items-center gap-1 h-8 px-3 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] rounded-lg cursor-pointer"
                         >
                           <Check className="h-3.5 w-3.5" />
                           {t.markBought}
@@ -662,7 +662,7 @@ export function WishlistView({
                               resolved_at: new Date().toISOString(),
                             })
                           }
-                          className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#625F53] dark:text-[#9BA896] bg-[#EFE9DC] dark:bg-[#1E261C] hover:bg-[#E4DCCB] dark:hover:bg-[#273125] rounded-lg cursor-pointer"
+                          className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#625F53] dark:text-[#A1A5B0] bg-[#EFE9DC] dark:bg-[#202229] hover:bg-[#E4DCCB] dark:hover:bg-[#282A33] rounded-lg cursor-pointer"
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           {t.giveUp}
@@ -677,7 +677,7 @@ export function WishlistView({
                             resolved_at: null,
                           })
                         }
-                        className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#3F5A36] dark:text-[#86C976] bg-[#E8EDE2] dark:bg-[#22301E] hover:bg-[#DBE3D2] dark:hover:bg-[#2C3E27] rounded-lg cursor-pointer"
+                        className="inline-flex items-center gap-1 h-8 px-2.5 text-xs font-medium text-[#3F5A36] dark:text-[#93C5FD] bg-[#E8EDE2] dark:bg-[#22252E] hover:bg-[#DBE3D2] dark:hover:bg-[#2F3340] rounded-lg cursor-pointer"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         {t.reactivate}
@@ -690,7 +690,7 @@ export function WishlistView({
                       type="button"
                       onClick={() => openEditForm(item)}
                       aria-label={`${t.edit} ${item.name}`}
-                      className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#3F5A36] dark:hover:text-[#86C976] rounded-lg cursor-pointer"
+                      className="p-1.5 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#3F5A36] dark:hover:text-[#93C5FD] rounded-lg cursor-pointer"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -698,7 +698,7 @@ export function WishlistView({
                       type="button"
                       onClick={() => void onDelete(item.id)}
                       aria-label={`${t.delete} ${item.name}`}
-                      className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
+                      className="p-1.5 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -725,12 +725,12 @@ export function WishlistView({
           />
           <form
             onSubmit={handleConfirmPurchase}
-            className="relative z-10 w-full max-w-md bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-2xl shadow-xl overflow-hidden"
+            className="relative z-10 w-full max-w-md bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-2xl shadow-xl overflow-hidden"
           >
-            <div className="px-5 py-4 border-b border-[#DFD6C5] dark:border-[#2A3528] flex items-center justify-between gap-3">
+            <div className="px-5 py-4 border-b border-[#DFD6C5] dark:border-[#282A33] flex items-center justify-between gap-3">
               <h2
                 id="wish-buy-title"
-                className="text-base font-semibold text-[#1F211B] dark:text-[#EAF0E7]"
+                className="text-base font-semibold text-[#1F211B] dark:text-[#F1F2F4]"
               >
                 {t.boughtModalTitle}
               </h2>
@@ -738,15 +738,15 @@ export function WishlistView({
                 type="button"
                 onClick={() => setBuyingItem(null)}
                 aria-label={t.cancel}
-                className="p-1 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
+                className="p-1 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="px-5 py-4 space-y-3.5 text-xs">
-              <p className="text-[#625F53] dark:text-[#9BA896] leading-relaxed">
-                <span className="font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
+              <p className="text-[#625F53] dark:text-[#A1A5B0] leading-relaxed">
+                <span className="font-semibold text-[#1F211B] dark:text-[#F1F2F4]">
                   {buyingItem.name}
                 </span>{' '}
                 ({formatCentsBRL(buyingItem.price_cents)}) — {t.boughtModalDesc}
@@ -755,7 +755,7 @@ export function WishlistView({
               <div className="space-y-1">
                 <label
                   htmlFor="buy-acc"
-                  className="block font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                  className="block font-medium text-[#1F211B] dark:text-[#F1F2F4]"
                 >
                   {t.debitAccount}
                 </label>
@@ -777,7 +777,7 @@ export function WishlistView({
                 <div className="space-y-1">
                   <label
                     htmlFor="buy-date"
-                    className="block font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                    className="block font-medium text-[#1F211B] dark:text-[#F1F2F4]"
                   >
                     {t.purchaseDate}
                   </label>
@@ -797,7 +797,7 @@ export function WishlistView({
                 <div className="space-y-1">
                   <label
                     htmlFor="buy-month"
-                    className="block font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                    className="block font-medium text-[#1F211B] dark:text-[#F1F2F4]"
                   >
                     {t.purchaseMonth}
                   </label>
@@ -814,7 +814,7 @@ export function WishlistView({
               <div className="space-y-1">
                 <label
                   htmlFor="buy-cat"
-                  className="block font-medium text-[#1F211B] dark:text-[#EAF0E7]"
+                  className="block font-medium text-[#1F211B] dark:text-[#F1F2F4]"
                 >
                   {t.categoryOpt}
                 </label>
@@ -840,18 +840,18 @@ export function WishlistView({
               )}
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#DFD6C5] dark:border-[#2A3528] bg-[#F3EDE2] dark:bg-[#131912] flex items-center justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-[#DFD6C5] dark:border-[#282A33] bg-[#F3EDE2] dark:bg-[#131418] flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setBuyingItem(null)}
-                className="h-9 px-4 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
+                className="h-9 px-4 text-xs font-medium text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={buying || spendableAccounts.length === 0}
-                className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] disabled:opacity-50 rounded-lg cursor-pointer"
+                className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-50 rounded-lg cursor-pointer"
               >
                 {buying
                   ? isEn

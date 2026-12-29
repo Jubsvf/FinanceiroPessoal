@@ -574,9 +574,9 @@ export function DarthVaderMascot({ lang, mood }: DarthVaderMascotProps) {
     <>
       <div className="fixed right-3 bottom-20 lg:right-6 lg:bottom-6 z-30 flex flex-col items-end gap-2 pointer-events-none">
         {bubbleOpen && (
-          <div className="pointer-events-auto max-w-[240px] rounded-2xl rounded-br-sm bg-[#FAF6EE] dark:bg-[#1B231A] border border-[#DFD6C5] dark:border-[#344332] shadow-lg px-3.5 py-2.5 text-xs text-[#1F211B] dark:text-[#EAF0E7] space-y-2">
+          <div className="pointer-events-auto max-w-[240px] rounded-2xl rounded-br-sm bg-[#FAF6EE] dark:bg-[#1F2128] border border-[#DFD6C5] dark:border-[#363A46] shadow-lg px-3.5 py-2.5 text-xs text-[#1F211B] dark:text-[#F1F2F4] space-y-2">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-semibold text-[#3F5A36] dark:text-[#86C976]">
+              <p className="font-semibold text-[#3F5A36] dark:text-[#93C5FD]">
                 {t.name}
               </p>
               <button
@@ -588,13 +588,13 @@ export function DarthVaderMascot({ lang, mood }: DarthVaderMascotProps) {
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <p className="leading-relaxed text-[11px] text-[#454137] dark:text-[#CDD8C8]">
+            <p className="leading-relaxed text-[11px] text-[#454137] dark:text-[#D8DBE2]">
               {tipText}
             </p>
             <button
               type="button"
               onClick={openEasterEgg}
-              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#3F5A36] dark:text-[#86C976] hover:underline underline-offset-4 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#3F5A36] dark:text-[#93C5FD] hover:underline underline-offset-4 cursor-pointer"
             >
               <Sparkles className="h-3 w-3 shrink-0" />
               {t.highGroundBtn}

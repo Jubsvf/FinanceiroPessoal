@@ -34,8 +34,8 @@
   }
 
   html.dark {
-    background-color: #0F140E;
-    color: #EAF0E7;
+    background-color: #0E0F12;
+    color: #F1F2F4;
   }
 
   button,
@@ -66,7 +66,7 @@
 }
 
 .dark .table-scroll::-webkit-scrollbar-thumb {
-  background-color: #354132;
+  background-color: #3A3D47;
 }
 
 .table-scroll::-webkit-scrollbar-thumb:hover {

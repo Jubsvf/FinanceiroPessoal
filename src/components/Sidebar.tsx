@@ -78,15 +78,15 @@ export function Sidebar({
           collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-3.5 py-2.5'
         } ${
           active
-            ? 'bg-[#E8EDE2] dark:bg-[#22301E] text-[#23331E] dark:text-[#CBE3C0]'
-            : 'text-[#625F53] dark:text-[#9BA896] hover:bg-[#EFE9DC] dark:hover:bg-[#1C251A] hover:text-[#1F211B] dark:hover:text-[#EAF0E7]'
+            ? 'bg-[#E8EDE2] dark:bg-[#22252E] text-[#23331E] dark:text-[#E5E7EB]'
+            : 'text-[#625F53] dark:text-[#A1A5B0] hover:bg-[#EFE9DC] dark:hover:bg-[#1F2128] hover:text-[#1F211B] dark:hover:text-[#F1F2F4]'
         }`}
       >
         <Icon
           className={`h-4 w-4 shrink-0 ${
             active
-              ? 'text-[#3F5A36] dark:text-[#86C976]'
-              : 'text-[#7A7566] dark:text-[#7A8775]'
+              ? 'text-[#3F5A36] dark:text-[#93C5FD]'
+              : 'text-[#7A7566] dark:text-[#8A8F9D]'
           }`}
         />
         {!collapsed && <span className="truncate">{t.nav[id]}</span>}
@@ -98,12 +98,12 @@ export function Sidebar({
     <>
       {/* Desktop sidebar (recolhível com seta) */}
       <aside
-        className={`hidden lg:flex lg:shrink-0 lg:sticky lg:top-0 lg:h-screen flex-col bg-[#FAF6EE] dark:bg-[#141A13] border-r border-[#DFD6C5] dark:border-[#273125] transition-[width] duration-200 relative ${
+        className={`hidden lg:flex lg:shrink-0 lg:sticky lg:top-0 lg:h-screen flex-col bg-[#FAF6EE] dark:bg-[#141519] border-r border-[#DFD6C5] dark:border-[#282A33] transition-[width] duration-200 relative ${
           collapsed ? 'lg:w-[72px]' : 'lg:w-60'
         }`}
       >
         <div
-          className={`h-16 shrink-0 flex items-center border-b border-[#DFD6C5] dark:border-[#273125] ${
+          className={`h-16 shrink-0 flex items-center border-b border-[#DFD6C5] dark:border-[#282A33] ${
             collapsed ? 'justify-center px-2' : 'justify-between px-5'
           }`}
         >
@@ -111,12 +111,12 @@ export function Sidebar({
             type="button"
             onClick={() => onSelectView('resumo')}
             title="FinPlan"
-            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#23331E] dark:text-[#DCE8D6] whitespace-nowrap cursor-pointer min-w-0"
+            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#23331E] dark:text-[#F1F2F4] whitespace-nowrap cursor-pointer min-w-0"
           >
             <img
               src="/finplan-icon.jpg"
               alt="FinPlan"
-              className="h-8 w-8 rounded-lg object-cover shrink-0 border border-[#DFD6C5] dark:border-[#2E3A2B]"
+              className="h-8 w-8 rounded-lg object-cover shrink-0 border border-[#DFD6C5] dark:border-[#2E313B]"
             />
             {!collapsed && <span className="truncate">FinPlan</span>}
           </button>
@@ -127,7 +127,7 @@ export function Sidebar({
               onClick={onToggleCollapse}
               title={t.sidebar.collapse}
               aria-label={t.sidebar.collapse}
-              className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#625F53] dark:text-[#9BA896] hover:bg-[#EFE9DC] dark:hover:bg-[#1C251A] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] cursor-pointer shrink-0"
+              className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#625F53] dark:text-[#A1A5B0] hover:bg-[#EFE9DC] dark:hover:bg-[#1F2128] hover:text-[#1F211B] dark:hover:text-[#F1F2F4] cursor-pointer shrink-0"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -141,7 +141,7 @@ export function Sidebar({
             onClick={onToggleCollapse}
             title={t.sidebar.expand}
             aria-label={t.sidebar.expand}
-            className="absolute -right-3 top-20 z-30 h-6 w-6 rounded-full bg-[#FAF6EE] dark:bg-[#1C251A] border border-[#DFD6C5] dark:border-[#2E3A2B] text-[#625F53] dark:text-[#CFE4C8] hover:text-[#1F211B] dark:hover:text-white shadow-xs inline-flex items-center justify-center cursor-pointer"
+            className="absolute -right-3 top-20 z-30 h-6 w-6 rounded-full bg-[#FAF6EE] dark:bg-[#1F2128] border border-[#DFD6C5] dark:border-[#2E313B] text-[#625F53] dark:text-[#E5E7EB] hover:text-[#1F211B] dark:hover:text-white shadow-xs inline-flex items-center justify-center cursor-pointer"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
@@ -153,9 +153,9 @@ export function Sidebar({
         >
           <div className="space-y-1">{PRIMARY_NAV.map(renderDesktopItem)}</div>
 
-          <div className="border-t border-[#DFD6C5] dark:border-[#273125] pt-3 space-y-1">
+          <div className="border-t border-[#DFD6C5] dark:border-[#282A33] pt-3 space-y-1">
             {!collapsed && (
-              <p className="px-3.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#867F70] dark:text-[#6E7C6A]">
+              <p className="px-3.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#867F70] dark:text-[#858A97]">
                 {t.sidebar.manage}
               </p>
             )}
@@ -164,23 +164,23 @@ export function Sidebar({
         </nav>
 
         <div
-          className={`py-4 shrink-0 border-t border-[#DFD6C5] dark:border-[#273125] ${
+          className={`py-4 shrink-0 border-t border-[#DFD6C5] dark:border-[#282A33] ${
             collapsed ? 'px-2 text-center' : 'px-5'
           }`}
         >
           {collapsed ? (
             <span
               title={isDemo ? t.demoShort : (userEmail ?? t.connectedAccount)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E8EDE2] dark:bg-[#22301E] text-xs font-semibold text-[#23331E] dark:text-[#CBE3C0]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E8EDE2] dark:bg-[#22252E] text-xs font-semibold text-[#23331E] dark:text-[#E5E7EB]"
             >
               {(isDemo ? 'D' : (userEmail?.[0] ?? 'F')).toUpperCase()}
             </span>
           ) : (
             <>
-              <p className="text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7] truncate">
+              <p className="text-xs font-medium text-[#1F211B] dark:text-[#F1F2F4] truncate">
                 {isDemo ? t.demoShort : (userEmail ?? t.connectedAccount)}
               </p>
-              <p className="text-[11px] text-[#625F53] dark:text-[#9BA896] mt-0.5">
+              <p className="text-[11px] text-[#625F53] dark:text-[#A1A5B0] mt-0.5">
                 {isDemo ? t.savedLocal : t.syncedSupabase}
               </p>
             </>
@@ -191,7 +191,7 @@ export function Sidebar({
       {/* Mobile bottom navigation (rolável para acesso direto a todas as áreas) */}
       <nav
         aria-label={lang === 'en' ? 'Bottom navigation' : 'Navegação inferior'}
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-[#FAF6EE]/95 dark:bg-[#141A13]/95 backdrop-blur-xs border-t border-[#DFD6C5] dark:border-[#273125] flex items-stretch overflow-x-auto table-scroll pb-[env(safe-area-inset-bottom)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 h-16 bg-[#FAF6EE]/95 dark:bg-[#141519]/95 backdrop-blur-xs border-t border-[#DFD6C5] dark:border-[#282A33] flex items-stretch overflow-x-auto table-scroll pb-[env(safe-area-inset-bottom)]"
       >
         {ALL_NAV.map((id) => {
           const Icon = NAV_ICONS[id];
@@ -203,8 +203,8 @@ export function Sidebar({
               onClick={() => onSelectView(id)}
               className={`shrink-0 min-w-[74px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors cursor-pointer px-2 ${
                 active
-                  ? 'text-[#3F5A36] dark:text-[#86C976]'
-                  : 'text-[#625F53] dark:text-[#9BA896]'
+                  ? 'text-[#3F5A36] dark:text-[#93C5FD]'
+                  : 'text-[#625F53] dark:text-[#A1A5B0]'
               }`}
             >
               <Icon className="h-5 w-5 shrink-0" />

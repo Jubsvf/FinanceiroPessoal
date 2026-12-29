@@ -137,16 +137,16 @@ export function LancamentosView({
   };
 
   const selectCls =
-    'h-9 px-2.5 text-xs bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-lg text-[#1F211B] dark:text-[#EAF0E7] cursor-pointer';
+    'h-9 px-2.5 text-xs bg-[#EFE9DC] dark:bg-[#111216] border border-[#DFD6C5] dark:border-[#323540] rounded-lg text-[#1F211B] dark:text-[#F1F2F4] cursor-pointer';
 
   return (
     <div className="space-y-4">
       {/* Filtros compactos */}
-      <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-4 space-y-3">
+      <section className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[200px]">
             <Search
-              className="h-4 w-4 text-[#7A7566] dark:text-[#7A8775] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="h-4 w-4 text-[#7A7566] dark:text-[#8A8F9D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -155,7 +155,7 @@ export function LancamentosView({
               onChange={(e) => onFilterChange({ searchQuery: e.target.value })}
               placeholder={t.searchPlaceholder}
               aria-label={t.searchPlaceholder}
-              className="w-full h-9 pl-9 pr-3 text-xs bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-lg text-[#1F211B] dark:text-[#EAF0E7] placeholder:text-[#867F70] dark:placeholder:text-[#6B7767] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none"
+              className="w-full h-9 pl-9 pr-3 text-xs bg-[#EFE9DC] dark:bg-[#111216] border border-[#DFD6C5] dark:border-[#323540] rounded-lg text-[#1F211B] dark:text-[#F1F2F4] placeholder:text-[#867F70] dark:placeholder:text-[#7B808E] focus:bg-[#FAF6EE] dark:focus:bg-[#16171B] focus:border-[#3F5A36] dark:focus:border-[#60A5FA] focus:outline-none"
             />
           </div>
 
@@ -163,7 +163,7 @@ export function LancamentosView({
             type="button"
             onClick={handleExportCsv}
             disabled={filtered.length === 0}
-            className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-[#23331E] dark:text-[#D5E6CE] bg-[#E8EDE2] dark:bg-[#22301E] hover:bg-[#DCE3D4] dark:hover:bg-[#2D3E28] disabled:opacity-40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-[#23331E] dark:text-[#E5E7EB] bg-[#E8EDE2] dark:bg-[#22252E] hover:bg-[#DCE3D4] dark:hover:bg-[#2F3340] disabled:opacity-40 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" />
             {t.exportCsv}
@@ -250,7 +250,7 @@ export function LancamentosView({
                 setSortDir('desc');
               }
             }}
-            className="h-9 px-2.5 text-xs text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] cursor-pointer"
+            className="h-9 px-2.5 text-xs text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-[#F1F2F4] cursor-pointer"
           >
             {t.dateSort} {sortBy === 'date' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
           </button>
@@ -265,7 +265,7 @@ export function LancamentosView({
                 setSortDir('desc');
               }
             }}
-            className="h-9 px-2.5 text-xs text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] cursor-pointer"
+            className="h-9 px-2.5 text-xs text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-[#F1F2F4] cursor-pointer"
           >
             {t.amountSort} {sortBy === 'amount' ? (sortDir === 'desc' ? '↓' : '↑') : ''}
           </button>
@@ -274,7 +274,7 @@ export function LancamentosView({
             <button
               type="button"
               onClick={onResetFilters}
-              className="inline-flex items-center gap-1 h-9 px-2.5 text-xs font-medium text-[#3F5A36] dark:text-[#86C976] hover:underline cursor-pointer ml-auto"
+              className="inline-flex items-center gap-1 h-9 px-2.5 text-xs font-medium text-[#3F5A36] dark:text-[#93C5FD] hover:underline cursor-pointer ml-auto"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               {t.clear}
@@ -284,8 +284,8 @@ export function LancamentosView({
       </section>
 
       {/* Lista responsiva */}
-      <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-[#DFD6C5] dark:border-[#2A3528] flex items-center justify-between text-xs text-[#625F53] dark:text-[#9BA896]">
+      <section className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-[#DFD6C5] dark:border-[#282A33] flex items-center justify-between text-xs text-[#625F53] dark:text-[#A1A5B0]">
           <span className="tabular-nums">
             {filtered.length}{' '}
             {filtered.length === 1 ? t.singleCount : t.pluralCount}
@@ -293,11 +293,11 @@ export function LancamentosView({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="px-5 py-12 text-center text-sm text-[#625F53] dark:text-[#9BA896]">
+          <div className="px-5 py-12 text-center text-sm text-[#625F53] dark:text-[#A1A5B0]">
             {t.empty}
           </div>
         ) : (
-          <div className="divide-y divide-[#E8E0D1] dark:divide-[#242E22]">
+          <div className="divide-y divide-[#E8E0D1] dark:divide-[#252730]">
             {filtered.map((tx) => {
               const origin = accountMap.get(tx.account_id);
               const dest = tx.destination_account_id
@@ -310,7 +310,7 @@ export function LancamentosView({
               return (
                 <div
                   key={tx.id}
-                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#F3EDE2]/70 dark:hover:bg-[#1C251A] transition-colors"
+                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-[#F3EDE2]/70 dark:hover:bg-[#1F2128] transition-colors"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -326,24 +326,24 @@ export function LancamentosView({
                           />
                         </span>
                       )}
-                      <p className="text-sm font-medium text-[#1F211B] dark:text-[#EAF0E7] truncate">
+                      <p className="text-sm font-medium text-[#1F211B] dark:text-[#F1F2F4] truncate">
                         {tx.description}
                       </p>
                       {tx.recurrence_id && (
-                        <span className="text-[11px] text-[#625F53] dark:text-[#9BA896]">
+                        <span className="text-[11px] text-[#625F53] dark:text-[#A1A5B0]">
                           · {t.recurring}
                         </span>
                       )}
                     </div>
 
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#625F53] dark:text-[#9BA896] tabular-nums">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
                       <span className="font-mono">
                         {formatISODateBR(tx.transaction_date)}
                       </span>
                       {diffComp && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="text-[#3F5A36] dark:text-[#86C976] font-medium">
+                          <span className="text-[#3F5A36] dark:text-[#93C5FD] font-medium">
                             {t.finances}{' '}
                             {formatCompetenceShortLocalized(tx.competence_month, lang)}
                           </span>
@@ -394,8 +394,8 @@ export function LancamentosView({
                         tx.type === 'income'
                           ? 'text-[#2E6F40] dark:text-[#6EE792]'
                           : tx.type === 'expense'
-                            ? 'text-[#1F211B] dark:text-[#EAF0E7]'
-                            : 'text-[#3F5A36] dark:text-[#86C976]'
+                            ? 'text-[#1F211B] dark:text-[#F1F2F4]'
+                            : 'text-[#3F5A36] dark:text-[#93C5FD]'
                       }`}
                     >
                       {tx.type === 'income'
@@ -411,7 +411,7 @@ export function LancamentosView({
                         type="button"
                         onClick={() => onEdit(tx)}
                         aria-label={`${lang === 'en' ? 'Edit' : 'Editar'} ${tx.description}`}
-                        className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#3F5A36] dark:hover:text-[#86C976] rounded-lg cursor-pointer"
+                        className="p-1.5 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#3F5A36] dark:hover:text-[#93C5FD] rounded-lg cursor-pointer"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
@@ -419,7 +419,7 @@ export function LancamentosView({
                         type="button"
                         onClick={() => onDeleteRequest(tx)}
                         aria-label={`${lang === 'en' ? 'Delete' : 'Excluir'} ${tx.description}`}
-                        className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
+                        className="p-1.5 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

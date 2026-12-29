@@ -859,7 +859,7 @@ export default function App() {
   // Enquanto verifica sessão do Supabase
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F3EDE2] dark:bg-[#0F140E] text-sm text-[#625F53] dark:text-[#9BA896]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F3EDE2] dark:bg-[#0E0F12] text-sm text-[#625F53] dark:text-[#A1A5B0]">
         {lang === 'en' ? 'Loading...' : 'Carregando...'}
       </div>
     );
@@ -875,7 +875,7 @@ export default function App() {
     accounts[0]?.id;
 
   return (
-    <div className="min-h-screen flex bg-[#F3EDE2] dark:bg-[#0F140E] text-[#1F211B] dark:text-[#EAF0E7]">
+    <div className="min-h-screen flex bg-[#F3EDE2] dark:bg-[#0E0F12] text-[#1F211B] dark:text-[#F1F2F4]">
       <Sidebar
         activeView={activeView}
         onSelectView={(v) => {
@@ -896,10 +896,10 @@ export default function App() {
         {isDemo && (
           <div
             role="status"
-            className="bg-[#E8EDE2] dark:bg-[#1A2417] border-b border-[#C3CEB8] dark:border-[#2C3B28] px-4 sm:px-6 py-2 text-xs text-[#23331E] dark:text-[#CBE3C0] flex items-center justify-center gap-2 text-center"
+            className="bg-[#E8EDE2] dark:bg-[#1B1D24] border-b border-[#C3CEB8] dark:border-[#2E313B] px-4 sm:px-6 py-2 text-xs text-[#23331E] dark:text-[#E5E7EB] flex items-center justify-center gap-2 text-center"
           >
             <Info
-              className="h-3.5 w-3.5 shrink-0 text-[#3F5A36] dark:text-[#86C976]"
+              className="h-3.5 w-3.5 shrink-0 text-[#3F5A36] dark:text-[#93C5FD]"
               aria-hidden="true"
             />
             <span className="font-medium">{t.demoBanner}</span>
@@ -907,23 +907,23 @@ export default function App() {
         )}
 
         {/* Top bar com controles compactos de Idioma e Tema */}
-        <header className="sticky top-0 z-20 h-14 bg-[#FAF6EE]/95 dark:bg-[#141A13]/95 backdrop-blur-xs border-b border-[#DFD6C5] dark:border-[#273125] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-14 bg-[#FAF6EE]/95 dark:bg-[#141519]/95 backdrop-blur-xs border-b border-[#DFD6C5] dark:border-[#282A33] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <img
               src="/finplan-icon.jpg"
               alt="FinPlan"
-              className="lg:hidden h-7 w-7 rounded-lg object-cover shrink-0 border border-[#DFD6C5] dark:border-[#2E3A2B]"
+              className="lg:hidden h-7 w-7 rounded-lg object-cover shrink-0 border border-[#DFD6C5] dark:border-[#2E313B]"
             />
-            <span className="lg:hidden font-bold text-[#23331E] dark:text-[#DCE8D6] tracking-tight whitespace-nowrap">
+            <span className="lg:hidden font-bold text-[#23331E] dark:text-[#F1F2F4] tracking-tight whitespace-nowrap">
               FinPlan
             </span>
             <span
-              className="lg:hidden text-[#C3B9A6] dark:text-[#3E4B3B]"
+              className="lg:hidden text-[#C3B9A6] dark:text-[#525663]"
               aria-hidden="true"
             >
               /
             </span>
-            <h1 className="text-base font-semibold text-[#1F211B] dark:text-[#EAF0E7] truncate">
+            <h1 className="text-base font-semibold text-[#1F211B] dark:text-[#F1F2F4] truncate">
               {t.nav[activeView]}
             </h1>
           </div>
@@ -933,15 +933,15 @@ export default function App() {
             <div
               role="group"
               aria-label={lang === 'en' ? 'Language' : 'Idioma'}
-              className="inline-flex p-0.5 rounded-lg bg-[#E8E0D1] dark:bg-[#1E261C] border border-[#DFD6C5] dark:border-[#2E3A2B] text-[11px] font-semibold"
+              className="inline-flex p-0.5 rounded-lg bg-[#E8E0D1] dark:bg-[#202229] border border-[#DFD6C5] dark:border-[#2E313B] text-[11px] font-semibold"
             >
               <button
                 type="button"
                 onClick={() => setLang('pt')}
                 className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   lang === 'pt'
-                    ? 'bg-[#FAF6EE] dark:bg-[#2F402B] text-[#1F211B] dark:text-[#EAF0E7] shadow-xs'
-                    : 'text-[#625F53] dark:text-[#9BA896]'
+                    ? 'bg-[#FAF6EE] dark:bg-[#2D313D] text-[#1F211B] dark:text-[#F1F2F4] shadow-xs'
+                    : 'text-[#625F53] dark:text-[#A1A5B0]'
                 }`}
               >
                 PT
@@ -951,8 +951,8 @@ export default function App() {
                 onClick={() => setLang('en')}
                 className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   lang === 'en'
-                    ? 'bg-[#FAF6EE] dark:bg-[#2F402B] text-[#1F211B] dark:text-[#EAF0E7] shadow-xs'
-                    : 'text-[#625F53] dark:text-[#9BA896]'
+                    ? 'bg-[#FAF6EE] dark:bg-[#2D313D] text-[#1F211B] dark:text-[#F1F2F4] shadow-xs'
+                    : 'text-[#625F53] dark:text-[#A1A5B0]'
                 }`}
               >
                 EN
@@ -965,7 +965,7 @@ export default function App() {
               onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
               title={isDark ? t.lightMode : t.darkMode}
               aria-label={isDark ? t.lightMode : t.darkMode}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-[#EFE9DC] dark:bg-[#1E261C] border border-[#DFD6C5] dark:border-[#2E3A2B] text-[#625F53] dark:text-[#CFE4C8] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-[#EFE9DC] dark:bg-[#202229] border border-[#DFD6C5] dark:border-[#2E313B] text-[#625F53] dark:text-[#E5E7EB] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
             >
               {isDark ? (
                 <Sun className="h-4 w-4" />
@@ -978,7 +978,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] cursor-pointer whitespace-nowrap pl-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-[#F1F2F4] cursor-pointer whitespace-nowrap pl-1"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.signOut}</span>
@@ -998,7 +998,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openNewTransaction({ type: 'expense' })}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] hover:border-[#B91C1C]/50 dark:hover:border-[#F87171]/50 text-xs font-medium text-[#B91C1C] dark:text-[#F87171] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#323540] hover:border-[#B91C1C]/50 dark:hover:border-[#F87171]/50 text-xs font-medium text-[#B91C1C] dark:text-[#F87171] transition-colors cursor-pointer"
               >
                 <ArrowDownLeft className="h-3.5 w-3.5" />
                 {t.quickActions.expense}
@@ -1006,7 +1006,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openNewTransaction({ type: 'income' })}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] hover:border-[#2E6F40]/50 dark:hover:border-[#6EE792]/50 text-xs font-medium text-[#2E6F40] dark:text-[#6EE792] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#323540] hover:border-[#2E6F40]/50 dark:hover:border-[#6EE792]/50 text-xs font-medium text-[#2E6F40] dark:text-[#6EE792] transition-colors cursor-pointer"
               >
                 <ArrowUpRight className="h-3.5 w-3.5" />
                 {t.quickActions.income}
@@ -1014,7 +1014,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => openNewTransaction({ type: 'transfer' })}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] hover:border-[#3F5A36]/60 dark:hover:border-[#86C976]/60 text-xs font-medium text-[#3F5A36] dark:text-[#86C976] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#323540] hover:border-[#3F5A36]/60 dark:hover:border-[#93C5FD]/60 text-xs font-medium text-[#3F5A36] dark:text-[#93C5FD] transition-colors cursor-pointer"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" />
                 {t.quickActions.transfer}
@@ -1044,13 +1044,13 @@ export default function App() {
                 {[0, 1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-28 bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl animate-pulse"
+                    className="h-28 bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl animate-pulse"
                   />
                 ))}
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-5 h-72 bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl animate-pulse" />
-                <div className="lg:col-span-7 h-72 bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl animate-pulse" />
+                <div className="lg:col-span-5 h-72 bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl animate-pulse" />
+                <div className="lg:col-span-7 h-72 bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl animate-pulse" />
               </div>
             </div>
           ) : (
@@ -1221,7 +1221,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bottom-20 lg:bottom-8 z-50 bg-[#1F211B] dark:bg-[#2A3926] border border-transparent dark:border-[#496342] text-[#FAF6EE] text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-4 sm:min-w-[280px]"
+          className="fixed left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bottom-20 lg:bottom-8 z-50 bg-[#1F211B] dark:bg-[#2B2E39] border border-transparent dark:border-[#4A4F5E] text-[#FAF6EE] text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-4 sm:min-w-[280px]"
         >
           <span>{toast.message}</span>
           {toast.undoItems && (
