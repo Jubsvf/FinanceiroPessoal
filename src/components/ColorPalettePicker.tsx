@@ -1,11 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Language, UI_TEXT } from '../i18n/translations';
 import { COLOR_PALETTES } from '../utils/labels';
 
 interface ColorPalettePickerProps {
   lang: Language;
-  value: string;
+  value: string | null | undefined;
   onChange: (hex: string) => void;
+}
+
+const DEFAULT_HEX = '#3F5A36';
+
+function normalizeHex(input: unknown): string {
+  if (typeof input !== 'string') return DEFAULT_HEX;
+  const trimmed = input.trim();
+  if (/^#[0-9A-Fa-f]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+  if (/^#[0-9A-Fa-f]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
+  }
+  return DEFAULT_HEX;
 }
 
 export function ColorPalettePicker({
@@ -14,21 +27,33 @@ export function ColorPalettePicker({
   onChange,
 }: ColorPalettePickerProps) {
   const t = UI_TEXT[lang].colorPicker;
+  const normalizedHex = normalizeHex(value);
+  const normalizedLower = normalizedHex.toLowerCase();
 
-  const initialPaletteId = useMemo(() => {
+  const matchedPaletteId = useMemo(() => {
     const match = COLOR_PALETTES.find((p) =>
-      p.colors.some((c) => c.toLowerCase() === value.toLowerCase())
+      p.colors.some((c) => c.toLowerCase() === normalizedLower)
     );
     return match?.id ?? COLOR_PALETTES[0].id;
-  }, [value]);
+  }, [normalizedLower]);
 
   const [selectedPaletteId, setSelectedPaletteId] =
-    useState<string>(initialPaletteId);
+    useState<string>(matchedPaletteId);
+
+  useEffect(() => {
+    const currentPalette = COLOR_PALETTES.find(
+      (p) => p.id === selectedPaletteId
+    );
+    const belongsToCurrent = currentPalette?.colors.some(
+      (c) => c.toLowerCase() === normalizedLower
+    );
+    if (!belongsToCurrent && matchedPaletteId !== selectedPaletteId) {
+      setSelectedPaletteId(matchedPaletteId);
+    }
+  }, [matchedPaletteId, normalizedLower, selectedPaletteId]);
 
   const activePalette =
     COLOR_PALETTES.find((p) => p.id === selectedPaletteId) ?? COLOR_PALETTES[0];
-
-  const normalizedHex = /^#[0-9A-Fa-f]{6}$/.test(value) ? value : '#3F5A36';
 
   return (
     <div className="space-y-2.5">
@@ -43,7 +68,12 @@ export function ColorPalettePicker({
             const nextId = e.target.value;
             setSelectedPaletteId(nextId);
             const nextPalette = COLOR_PALETTES.find((p) => p.id === nextId);
-            if (nextPalette && !nextPalette.colors.includes(value)) {
+            if (
+              nextPalette &&
+              !nextPalette.colors.some(
+                (c) => c.toLowerCase() === normalizedLower
+              )
+            ) {
               onChange(nextPalette.colors[0]);
             }
           }}
@@ -61,23 +91,23 @@ export function ColorPalettePicker({
           <input
             type="color"
             value={normalizedHex}
-            onChange={(e) => onChange(e.target.value.toUpperCase())}
+            onChange={(e) => onChange(normalizeHex(e.target.value))}
             className="h-7 w-8 rounded-md border border-[#DFD6C5] dark:border-[#2F3B2D] bg-transparent cursor-pointer p-0.5"
           />
           <span className="font-mono text-[11px] uppercase text-[#1F211B] dark:text-[#EAF0E7]">
-            {normalizedHex.toUpperCase()}
+            {normalizedHex}
           </span>
         </label>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {activePalette.colors.map((c) => {
-          const isActive = c.toLowerCase() === value.toLowerCase();
+          const isActive = c.toLowerCase() === normalizedLower;
           return (
             <button
               key={c}
               type="button"
-              onClick={() => onChange(c)}
+              onClick={() => onChange(c.toUpperCase())}
               aria-label={`${lang === 'en' ? 'Select color' : 'Selecionar cor'} ${c}`}
               title={c.toUpperCase()}
               className={`h-6 w-6 rounded-full transition-transform cursor-pointer ${

@@ -148,6 +148,74 @@ export const COLOR_PALETTES: ColorPalettePreset[] = [
   },
 ];
 
+export const DISTINCT_CATEGORY_COLORS = [
+  '#15803D', // Verde esmeralda
+  '#2563EB', // Azul royal
+  '#D97706', // Âmbar quente
+  '#DC2626', // Vermelho carmim
+  '#7C3AED', // Violeta
+  '#0D9488', // Turquesa petróleo
+  '#EA580C', // Laranja queimado
+  '#BE185D', // Rosa framboesa
+  '#0284C7', // Azul céu escuro
+  '#4D7C0F', // Verde oliva vivo
+  '#3F5A36', // Verde musgo
+  '#475569', // Ardósia grafite
+  '#A16207', // Ocre dourado
+  '#9333EA', // Roxo ametista
+  '#0891B2', // Ciano fechado
+  '#4F46E5', // Índigo
+  '#059669', // Verde menta escuro
+  '#B45309', // Canela
+  '#991B1B', // Vinho escuro
+  '#334155', // Cinza azulado
+];
+
+function hslToHex(h: number, s: number, l: number): string {
+  const sN = s / 100;
+  const lN = l / 100;
+  const c = (1 - Math.abs(2 * lN - 1)) * sN;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = lN - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  const toHex = (v: number) =>
+    Math.round((v + m) * 255)
+      .toString(16)
+      .padStart(2, '0')
+      .toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+export function pickNextUnusedColor(usedColors: string[]): string {
+  const used = new Set(
+    usedColors
+      .filter((c) => typeof c === 'string')
+      .map((c) => c.trim().toLowerCase())
+  );
+  for (const hex of DISTINCT_CATEGORY_COLORS) {
+    if (!used.has(hex.toLowerCase())) {
+      return hex;
+    }
+  }
+  // Fallback determinístico caso existam mais de 20 categorias
+  for (let i = 0; i < 60; i += 1) {
+    const hue = (i * 137.508) % 360;
+    const candidate = hslToHex(hue, 58, 42);
+    if (!used.has(candidate.toLowerCase())) {
+      return candidate;
+    }
+  }
+  return DISTINCT_CATEGORY_COLORS[0];
+}
+
 export function formatPercentage(value: number, digits = 1): string {
   if (!Number.isFinite(value)) return '0,0%';
   return `${value.toFixed(digits).replace('.', ',')}%`;

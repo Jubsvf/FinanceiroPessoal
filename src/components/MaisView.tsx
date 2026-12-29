@@ -4,6 +4,7 @@ import {
   Archive,
   Download,
   LogOut,
+  Palette,
   Pause,
   Pencil,
   Play,
@@ -40,6 +41,7 @@ import {
   getIconLabel,
   ICON_OPTIONS,
   MOSS_PALETTE_OPTIONS,
+  pickNextUnusedColor,
 } from '../utils/labels';
 import { formatCentsBRL, parseBRLToCents } from '../utils/money';
 import { ColorPalettePicker } from './ColorPalettePicker';
@@ -72,6 +74,9 @@ interface MaisViewProps {
     id: string,
     patch: { name: string; color: string; icon: string }
   ) => Promise<void>;
+  onBulkUpdateCategoryColors: (
+    updates: Array<{ id: string; color: string }>
+  ) => Promise<void>;
   onArchiveCategory: (id: string, archive: boolean) => Promise<void>;
   onToggleRecurrence: (id: string, active: boolean) => Promise<void>;
   onDeleteRecurrence: (id: string) => Promise<void>;
@@ -95,6 +100,7 @@ export function MaisView({
   onArchiveAccount,
   onCreateCategory,
   onUpdateCategory,
+  onBulkUpdateCategoryColors,
   onArchiveCategory,
   onToggleRecurrence,
   onDeleteRecurrence,
@@ -117,9 +123,12 @@ export function MaisView({
   // Form Categorias
   const [catName, setCatName] = useState('');
   const [catKind, setCatKind] = useState<CategoryKind>('expense');
-  const [catColor, setCatColor] = useState(MOSS_PALETTE_OPTIONS[0]);
+  const [catColor, setCatColor] = useState(() =>
+    pickNextUnusedColor(categories.map((c) => c.color))
+  );
   const [catIcon, setCatIcon] = useState('Tag');
   const [catErr, setCatErr] = useState<string | null>(null);
+  const [applyingUniqueColors, setApplyingUniqueColors] = useState(false);
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [editCatName, setEditCatName] = useState('');
   const [editCatColor, setEditCatColor] = useState(MOSS_PALETTE_OPTIONS[0]);
@@ -193,6 +202,9 @@ export function MaisView({
         icon: catIcon,
       });
       setCatName('');
+      setCatColor(
+        pickNextUnusedColor([...categories.map((c) => c.color), catColor])
+      );
     } catch (err) {
       setCatErr(
         extractErrorMessage(
@@ -204,11 +216,57 @@ export function MaisView({
     }
   };
 
+  const handleApplyUniqueColors = async () => {
+    if (categories.length === 0) return;
+    setApplyingUniqueColors(true);
+    setCatErr(null);
+    try {
+      const assigned: string[] = [];
+      const updates: Array<{ id: string; color: string }> = [];
+      for (const cat of categories) {
+        const nextHex = pickNextUnusedColor(assigned);
+        assigned.push(nextHex);
+        if ((cat.color || '').trim().toUpperCase() !== nextHex.toUpperCase()) {
+          updates.push({ id: cat.id, color: nextHex });
+        }
+      }
+      if (updates.length > 0) {
+        await onBulkUpdateCategoryColors(updates);
+      }
+      setCatColor(pickNextUnusedColor(assigned));
+    } catch (err) {
+      setCatErr(
+        extractErrorMessage(
+          err,
+          isEn
+            ? 'Could not apply unique colors.'
+            : 'Não foi possível aplicar cores diferentes.',
+          lang
+        )
+      );
+    } finally {
+      setApplyingUniqueColors(false);
+    }
+  };
+
+  const normalizeSafeColor = (raw: unknown): string => {
+    if (typeof raw !== 'string') return MOSS_PALETTE_OPTIONS[0];
+    const trimmed = raw.trim();
+    if (/^#[0-9A-Fa-f]{6}$/.test(trimmed)) return trimmed.toUpperCase();
+    if (/^#[0-9A-Fa-f]{3}$/.test(trimmed)) {
+      const [, r, g, b] = trimmed;
+      return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
+    }
+    return MOSS_PALETTE_OPTIONS[0];
+  };
+
   const startEditCategory = (cat: Category) => {
     setEditingCatId(cat.id);
-    setEditCatName(cat.name);
-    setEditCatColor(cat.color);
-    setEditCatIcon(cat.icon);
+    setEditCatName(typeof cat.name === 'string' ? cat.name : '');
+    setEditCatColor(normalizeSafeColor(cat.color));
+    setEditCatIcon(
+      typeof cat.icon === 'string' && cat.icon.trim() ? cat.icon.trim() : 'Tag'
+    );
     setEditCatErr(null);
   };
 
@@ -525,6 +583,42 @@ export function MaisView({
             )}
           </form>
 
+          {categories.length > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-xs text-[#625F53] dark:text-[#9BA896]">
+                {(() => {
+                  const uniqueCount = new Set(
+                    categories.map((c) => (c.color || '').trim().toLowerCase())
+                  ).size;
+                  const hasDupes = uniqueCount < categories.length;
+                  if (hasDupes) {
+                    return isEn
+                      ? `${categories.length - uniqueCount} category(ies) share the same color.`
+                      : `${categories.length - uniqueCount} categoria(s) estão com cor repetida.`;
+                  }
+                  return isEn
+                    ? 'Every category has a unique color.'
+                    : 'Cada categoria já está com uma cor diferente.';
+                })()}
+              </p>
+              <button
+                type="button"
+                disabled={applyingUniqueColors}
+                onClick={() => void handleApplyUniqueColors()}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#E8EDE2] dark:bg-[#22301E] hover:bg-[#DCE3D4] dark:hover:bg-[#2D3E28] border border-[#C3CEB8] dark:border-[#3A4D35] text-xs font-medium text-[#23331E] dark:text-[#D5E6CE] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <Palette className="h-3.5 w-3.5" />
+                {applyingUniqueColors
+                  ? isEn
+                    ? 'Applying...'
+                    : 'Aplicando...'
+                  : isEn
+                    ? 'Assign unique colors'
+                    : 'Distribuir cores únicas'}
+              </button>
+            </div>
+          )}
+
           <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl divide-y divide-[#E8E0D1] dark:divide-[#242E22]">
             {categories.length === 0 ? (
               <div className="p-8 text-center text-sm text-[#625F53] dark:text-[#9BA896]">
@@ -534,20 +628,40 @@ export function MaisView({
               </div>
             ) : (
               categories.map((cat) => {
-                const Icon = getCategoryIcon(cat.icon);
+                const safeCatColor = normalizeSafeColor(cat.color);
+                const safeCatIcon =
+                  typeof cat.icon === 'string' && cat.icon.trim()
+                    ? cat.icon.trim()
+                    : 'Tag';
+                const Icon = getCategoryIcon(safeCatIcon);
                 const isEditing = editingCatId === cat.id;
                 if (isEditing) {
+                  const safeEditColor = normalizeSafeColor(editCatColor);
                   const EditIcon = getCategoryIcon(editCatIcon);
                   return (
                     <form
                       key={cat.id}
                       onSubmit={handleSaveEditCategory}
-                      className="p-4 sm:p-5 space-y-3 bg-[#F3EDE2]/70 dark:bg-[#131912]"
+                      className="p-4 sm:p-5 space-y-3 bg-[#EFE9DC] dark:bg-[#1B241A] ring-1 ring-inset ring-[#3F5A36]/35 dark:ring-[#6EA861]/40"
                     >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-[#23331E] dark:text-[#D5E6CE]">
+                          {isEn ? 'Edit category' : 'Editar categoria'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setEditingCatId(null)}
+                          aria-label={t.cancel}
+                          className="p-1 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-md cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input
                           type="text"
                           required
+                          autoFocus
                           value={editCatName}
                           onChange={(e) => setEditCatName(e.target.value)}
                           placeholder={t.categoryNamePlaceholder}
@@ -560,7 +674,7 @@ export function MaisView({
                           >
                             <EditIcon
                               className="h-4 w-4"
-                              style={{ color: editCatColor }}
+                              style={{ color: safeEditColor }}
                             />
                           </span>
                           <select
@@ -579,7 +693,7 @@ export function MaisView({
                       </div>
                       <ColorPalettePicker
                         lang={lang}
-                        value={editCatColor}
+                        value={safeEditColor}
                         onChange={setEditCatColor}
                       />
                       {editCatErr && (
@@ -623,12 +737,12 @@ export function MaisView({
                     <div className="flex items-center gap-3 min-w-0">
                       <span
                         className="h-8 w-8 rounded-lg shrink-0 flex items-center justify-center border border-black/10 dark:border-white/10"
-                        style={{ backgroundColor: `${cat.color}22` }}
+                        style={{ backgroundColor: `${safeCatColor}22` }}
                         aria-hidden="true"
                       >
                         <Icon
                           className="h-4 w-4"
-                          style={{ color: cat.color }}
+                          style={{ color: safeCatColor }}
                         />
                       </span>
                       <div className="min-w-0">
@@ -643,11 +757,11 @@ export function MaisView({
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span
                             className="h-2.5 w-2.5 rounded-full border border-black/15 shrink-0"
-                            style={{ backgroundColor: cat.color }}
+                            style={{ backgroundColor: safeCatColor }}
                             aria-hidden="true"
                           />
                           <span className="font-mono text-[10px] uppercase text-[#625F53] dark:text-[#9BA896]">
-                            {cat.color}
+                            {safeCatColor}
                           </span>
                         </div>
                       </div>

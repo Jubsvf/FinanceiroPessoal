@@ -381,7 +381,14 @@ export const transactionService = {
     const localDeadlines = readGoalDeadlines();
     accounts = accounts.map((acc) => ({
       ...acc,
+      color: typeof acc.color === 'string' && acc.color.trim() ? acc.color.trim() : '#3F5A36',
       target_date: acc.target_date ?? localDeadlines[acc.id] ?? null,
+    }));
+    categories = categories.map((cat) => ({
+      ...cat,
+      name: typeof cat.name === 'string' ? cat.name : '',
+      color: typeof cat.color === 'string' && cat.color.trim() ? cat.color.trim() : '#3F5A36',
+      icon: typeof cat.icon === 'string' && cat.icon.trim() ? cat.icon.trim() : 'Tag',
     }));
 
     // Primeiro acesso de uma conta nova: cria contas e categorias iniciais
@@ -1152,6 +1159,39 @@ export const transactionService = {
       .update({ ...patch, updated_at: ts })
       .eq('id', id);
     if (error) throw toAppError(error, 'Não foi possível atualizar a categoria.');
+  },
+
+  async updateCategoryColorsBatch(
+    updates: Array<{ id: string; color: string }>
+  ): Promise<void> {
+    if (updates.length === 0) return;
+    const ts = nowISO();
+    if (!isSupabaseConfigured || !supabase) {
+      const colorById = new Map(updates.map((u) => [u.id, u.color]));
+      const local = readLocalWorkspace();
+      local.categories = local.categories.map((c) => {
+        const nextColor = colorById.get(c.id);
+        return nextColor ? { ...c, color: nextColor, updated_at: ts } : c;
+      });
+      writeLocalWorkspace(local);
+      return;
+    }
+
+    const results = await Promise.all(
+      updates.map((u) =>
+        supabase!
+          .from('categories')
+          .update({ color: u.color, updated_at: ts })
+          .eq('id', u.id)
+      )
+    );
+    const failed = results.find((r) => r.error);
+    if (failed?.error) {
+      throw toAppError(
+        failed.error,
+        'Não foi possível atualizar as cores das categorias.'
+      );
+    }
   },
 
   async toggleRecurrenceActive(id: string, active: boolean): Promise<void> {

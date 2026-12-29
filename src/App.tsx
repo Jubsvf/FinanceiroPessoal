@@ -694,6 +694,18 @@ export default function App() {
     );
   };
 
+  const handleBulkUpdateCategoryColors = async (
+    updates: Array<{ id: string; color: string }>
+  ) => {
+    await transactionService.updateCategoryColorsBatch(updates);
+    await reloadWorkspace();
+    showToast(
+      lang === 'en'
+        ? 'Unique colors applied to all categories.'
+        : 'Cores diferentes aplicadas em todas as categorias.'
+    );
+  };
+
   const handleArchiveCategory = async (id: string, archive: boolean) => {
     await transactionService.updateCategory(id, {
       archived_at: archive ? new Date().toISOString() : null,
@@ -1187,6 +1199,7 @@ export default function App() {
                   onArchiveAccount={handleArchiveAccount}
                   onCreateCategory={handleCreateCategory}
                   onUpdateCategory={handleUpdateCategory}
+                  onBulkUpdateCategoryColors={handleBulkUpdateCategoryColors}
                   onArchiveCategory={handleArchiveCategory}
                   onToggleRecurrence={handleToggleRecurrence}
                   onDeleteRecurrence={handleDeleteRecurrence}

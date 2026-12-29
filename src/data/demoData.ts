@@ -13,18 +13,18 @@ const NOW = new Date().toISOString();
  */
 export function buildStarterCategories(userId?: string): Array<Omit<Category, 'id' | 'created_at' | 'updated_at'>> {
   return [
-    { user_id: userId, name: 'Salário', kind: 'income', color: '#2E6F40', icon: 'Briefcase', archived_at: null },
-    { user_id: userId, name: 'Vale-alimentação', kind: 'income', color: '#4F6272', icon: 'Utensils', archived_at: null },
-    { user_id: userId, name: 'Freelance', kind: 'income', color: '#0F766E', icon: 'Laptop', archived_at: null },
-    { user_id: userId, name: 'Rendimentos', kind: 'income', color: '#3F5A36', icon: 'TrendingUp', archived_at: null },
+    { user_id: userId, name: 'Salário', kind: 'income', color: '#15803D', icon: 'Briefcase', archived_at: null },
+    { user_id: userId, name: 'Vale-alimentação', kind: 'income', color: '#2563EB', icon: 'Utensils', archived_at: null },
+    { user_id: userId, name: 'Freelance', kind: 'income', color: '#0D9488', icon: 'Laptop', archived_at: null },
+    { user_id: userId, name: 'Rendimentos', kind: 'income', color: '#4D7C0F', icon: 'TrendingUp', archived_at: null },
     { user_id: userId, name: 'Moradia', kind: 'expense', color: '#3F5A36', icon: 'Home', archived_at: null },
-    { user_id: userId, name: 'Alimentação', kind: 'expense', color: '#8C6D46', icon: 'Utensils', archived_at: null },
-    { user_id: userId, name: 'Transporte', kind: 'expense', color: '#4F6272', icon: 'Car', archived_at: null },
-    { user_id: userId, name: 'Saúde', kind: 'expense', color: '#B91C1C', icon: 'HeartPulse', archived_at: null },
-    { user_id: userId, name: 'Educação', kind: 'expense', color: '#6B4E71', icon: 'GraduationCap', archived_at: null },
-    { user_id: userId, name: 'Lazer', kind: 'expense', color: '#9A3412', icon: 'Film', archived_at: null },
-    { user_id: userId, name: 'Compras', kind: 'expense', color: '#374151', icon: 'ShoppingBag', archived_at: null },
-    { user_id: userId, name: 'Assinaturas', kind: 'expense', color: '#5B6759', icon: 'Repeat', archived_at: null },
+    { user_id: userId, name: 'Alimentação', kind: 'expense', color: '#D97706', icon: 'Utensils', archived_at: null },
+    { user_id: userId, name: 'Transporte', kind: 'expense', color: '#0284C7', icon: 'Car', archived_at: null },
+    { user_id: userId, name: 'Saúde', kind: 'expense', color: '#DC2626', icon: 'HeartPulse', archived_at: null },
+    { user_id: userId, name: 'Educação', kind: 'expense', color: '#7C3AED', icon: 'GraduationCap', archived_at: null },
+    { user_id: userId, name: 'Lazer', kind: 'expense', color: '#EA580C', icon: 'Film', archived_at: null },
+    { user_id: userId, name: 'Compras', kind: 'expense', color: '#BE185D', icon: 'ShoppingBag', archived_at: null },
+    { user_id: userId, name: 'Assinaturas', kind: 'expense', color: '#475569', icon: 'Repeat', archived_at: null },
   ];
 }
 
