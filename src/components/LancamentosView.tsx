@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  CalendarPlus,
   CheckCircle2,
   Clock,
   Download,
@@ -8,6 +9,7 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   Language,
@@ -43,6 +45,9 @@ interface LancamentosViewProps {
   onEdit: (tx: Transaction) => void;
   onDeleteRequest: (tx: Transaction) => void;
   onTogglePaid: (tx: Transaction) => void;
+  showSchedulePreset?: boolean;
+  onApplySchedulePreset?: () => Promise<void>;
+  onDismissSchedulePreset?: () => void;
 }
 
 export function LancamentosView({
@@ -57,11 +62,16 @@ export function LancamentosView({
   onEdit,
   onDeleteRequest,
   onTogglePaid,
+  showSchedulePreset = false,
+  onApplySchedulePreset,
+  onDismissSchedulePreset,
 }: LancamentosViewProps) {
   const t = UI_TEXT[lang].ledger;
   const methodLabels = PAYMENT_METHOD_LABELS_I18N[lang];
   const [sortBy, setSortBy] = useState<'date' | 'amount'>('date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [applyingPreset, setApplyingPreset] = useState(false);
+  const [presetError, setPresetError] = useState<string | null>(null);
 
   const accountMap = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
@@ -144,6 +154,80 @@ export function LancamentosView({
 
   return (
     <div className="space-y-4">
+      {/* Atalho único para lançar Salário e Vale-alimentação (Dez/26 a Jun/27) */}
+      {showSchedulePreset && onApplySchedulePreset && (
+        <section className="bg-[#E8EDE2] dark:bg-[#1B1D24] border border-[#C3CEB8] dark:border-[#323540] rounded-xl px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <CalendarPlus
+              className="h-4 w-4 text-[#3F5A36] dark:text-[#93C5FD] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#1F211B] dark:text-[#F1F2F4]">
+                {lang === 'en'
+                  ? 'Quick schedule: Salary & Meal voucher (Dec/26 – Jun/27)'
+                  : 'Agenda pronta: Salário e Vale-alimentação (Dez/26 a Jun/27)'}
+              </p>
+              <p className="text-[11px] text-[#455640] dark:text-[#A1A5B0] mt-0.5 tabular-nums">
+                {lang === 'en'
+                  ? 'Last business day · finances next month · Salary R$ 1,450 (Dec) → R$ 1,800 (Jan–Jun) · Voucher R$ 705/mo · skips duplicates'
+                  : 'Último dia útil · financia o mês seguinte · Salário R$ 1.450 (dez) → R$ 1.800 (jan–jun) · Vale R$ 705/mês · sem duplicar'}
+              </p>
+              {presetError && (
+                <p
+                  role="alert"
+                  className="text-[11px] text-[#B91C1C] dark:text-[#F87171] mt-1"
+                >
+                  {presetError}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={applyingPreset}
+              onClick={async () => {
+                setApplyingPreset(true);
+                setPresetError(null);
+                try {
+                  await onApplySchedulePreset();
+                } catch (err) {
+                  setPresetError(
+                    err instanceof Error
+                      ? err.message
+                      : lang === 'en'
+                        ? 'Could not add scheduled entries.'
+                        : 'Não foi possível adicionar os lançamentos.'
+                  );
+                } finally {
+                  setApplyingPreset(false);
+                }
+              }}
+              className="h-8 px-3.5 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+            >
+              {applyingPreset
+                ? lang === 'en'
+                  ? 'Adding...'
+                  : 'Lançando...'
+                : lang === 'en'
+                  ? 'Add now'
+                  : 'Lançar agora'}
+            </button>
+            {onDismissSchedulePreset && (
+              <button
+                type="button"
+                onClick={onDismissSchedulePreset}
+                aria-label={lang === 'en' ? 'Dismiss' : 'Fechar'}
+                className="p-1.5 text-[#625F53] dark:text-[#A1A5B0] hover:text-[#1F211B] dark:hover:text-[#F1F2F4] rounded-lg cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Filtros compactos */}
       <section className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2.5">

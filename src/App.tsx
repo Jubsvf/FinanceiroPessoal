@@ -63,11 +63,14 @@ import {
 } from './types/finance';
 import { currentCompetenceMonth, todayISO } from './utils/dates';
 import { extractErrorMessage } from './utils/errors';
+import { buildDec26Jun27Schedule } from './utils/incomeSchedule';
+import { normalizeText } from './utils/labels';
 
 const THEME_STORAGE_KEY = 'finplan_theme';
 const LANG_STORAGE_KEY = 'finplan_lang';
 const SIDEBAR_COLLAPSED_KEY = 'finplan_sidebar_collapsed';
 const CHART_SCOPE_STORAGE_KEY = 'finplan_chart_scope';
+const SCHEDULE_PRESET_DONE_KEY = 'finplan_schedule_dec26_jun27_done';
 
 const EMPTY_FILTERS: FilterState = {
   monthKey: 'ALL',
@@ -134,6 +137,13 @@ export default function App() {
   const [expenseScope, setExpenseScope] = useState<ExpenseScope>(
     readInitialChartScope
   );
+  const [schedulePresetDone, setSchedulePresetDone] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SCHEDULE_PRESET_DONE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const isDark = theme === 'dark';
   const t = UI_TEXT[lang];
 
@@ -524,6 +534,122 @@ export default function App() {
     await transactionService.updateTransaction(payload);
     await reloadWorkspace();
     showToast(lang === 'en' ? 'Changes saved.' : 'Alterações salvas.');
+  };
+
+  const handleDismissSchedulePreset = () => {
+    setSchedulePresetDone(true);
+    try {
+      window.localStorage.setItem(SCHEDULE_PRESET_DONE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleApplySchedulePreset = async () => {
+    const entries = buildDec26Jun27Schedule();
+
+    let checkingAcc =
+      accounts.find((a) => !a.archived_at && a.type === 'checking') ??
+      accounts.find(
+        (a) =>
+          !a.archived_at &&
+          a.type !== 'benefit' &&
+          a.type !== 'savings_goal' &&
+          a.type !== 'credit_card'
+      );
+
+    if (!checkingAcc) {
+      checkingAcc = await transactionService.createAccount({
+        name: 'Conta Principal',
+        type: 'checking',
+        initial_balance_cents: 0,
+        goal_amount_cents: null,
+        color: '#3F5A36',
+      });
+    }
+
+    let benefitAcc = accounts.find((a) => !a.archived_at && a.type === 'benefit');
+    if (!benefitAcc) {
+      benefitAcc = await transactionService.createAccount({
+        name: 'Vale-alimentação',
+        type: 'benefit',
+        initial_balance_cents: 0,
+        goal_amount_cents: null,
+        color: '#2563EB',
+      });
+    }
+
+    const salaryCat = categories.find(
+      (c) =>
+        !c.archived_at &&
+        c.kind === 'income' &&
+        normalizeText(c.name).includes('salari')
+    );
+    const benefitCat = categories.find(
+      (c) =>
+        !c.archived_at &&
+        c.kind === 'income' &&
+        (normalizeText(c.name).includes('vale') ||
+          normalizeText(c.name).includes('alimenta'))
+    );
+
+    const today = todayISO();
+    let addedCount = 0;
+    let skippedCount = 0;
+
+    for (const entry of entries) {
+      const targetAcc = entry.kind === 'salary' ? checkingAcc : benefitAcc;
+      const targetCat = entry.kind === 'salary' ? salaryCat : benefitCat;
+
+      const exists = transactions.some((tx) => {
+        if (tx.type !== 'income') return false;
+        const txMonth = (tx.competence_month ?? '').slice(0, 7);
+        if (txMonth !== entry.competence_month) return false;
+        if (tx.account_id !== targetAcc.id) return false;
+        const normDesc = normalizeText(tx.description);
+        return entry.kind === 'salary'
+          ? normDesc.includes('salari')
+          : normDesc.includes('vale') || normDesc.includes('alimenta');
+      });
+
+      if (exists) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const isAlreadyPast = entry.transaction_date <= today;
+      await transactionService.createTransaction({
+        draft: {
+          type: 'income',
+          description: entry.description,
+          amount_cents: entry.amount_cents,
+          transaction_date: entry.transaction_date,
+          competence_month: entry.competence_month,
+          due_date: null,
+          paid_at: isAlreadyPast ? entry.transaction_date : null,
+          status: isAlreadyPast ? 'paid' : 'pending',
+          category_id: targetCat?.id ?? null,
+          account_id: targetAcc.id,
+          destination_account_id: null,
+          payment_method: entry.payment_method,
+          notes: 'Recebimento no último dia útil · financia o mês seguinte',
+        },
+      });
+      addedCount += 1;
+    }
+
+    await reloadWorkspace();
+    setFilters(EMPTY_FILTERS);
+    handleDismissSchedulePreset();
+    showToast(
+      lang === 'en'
+        ? skippedCount > 0
+          ? `${addedCount} scheduled entries added (${skippedCount} already existed).`
+          : `${addedCount} scheduled entries added.`
+        : skippedCount > 0
+          ? `${addedCount} lançamento(s) adicionado(s) (${skippedCount} já existia(m)).`
+          : `${addedCount} lançamentos adicionados (Dez/26 a Jun/27).`
+    );
   };
 
   const handleConfirmDelete = async (scope: SeriesEditScope) => {
@@ -1160,6 +1286,9 @@ export default function App() {
                   onEdit={openEditTransaction}
                   onDeleteRequest={setDeletingTx}
                   onTogglePaid={(tx) => void handleTogglePaid(tx)}
+                  showSchedulePreset={!schedulePresetDone}
+                  onApplySchedulePreset={handleApplySchedulePreset}
+                  onDismissSchedulePreset={handleDismissSchedulePreset}
                 />
               )}
 
