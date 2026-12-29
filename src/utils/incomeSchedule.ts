@@ -20,7 +20,7 @@ export interface ScheduledExpenseEntry {
   competence_month: string; // YYYY-MM
   due_date: string; // YYYY-MM-DD
   payment_method: PaymentMethod;
-  categoryHint: 'compras' | 'transporte' | null;
+  categoryHint: 'compras' | 'transporte' | 'internet' | null;
   installment_number: number;
   installment_total: number;
 }
@@ -95,7 +95,7 @@ export function buildJanMar27ExpenseSchedule(): ScheduledExpenseEntry[] {
     amount_cents: number;
     total: number;
     payment_method: PaymentMethod;
-    categoryHint: 'compras' | 'transporte' | null;
+    categoryHint: 'compras' | 'transporte' | 'internet' | null;
   }> = [
     {
       key: 'relogio-lucas',
@@ -144,6 +144,30 @@ export function buildJanMar27ExpenseSchedule(): ScheduledExpenseEntry[] {
       total: 2,
       payment_method: 'debit',
       categoryHint: null,
+    },
+    {
+      key: 'emprestimo-inter',
+      baseDescription: 'Empréstimo Inter',
+      amount_cents: 7099,
+      total: 14,
+      payment_method: 'debit',
+      categoryHint: null,
+    },
+    {
+      key: 'ajuda-pais',
+      baseDescription: 'Ajuda aos pais',
+      amount_cents: 20000,
+      total: 7,
+      payment_method: 'pix',
+      categoryHint: null,
+    },
+    {
+      key: 'internet-celular',
+      baseDescription: 'Internet do celular',
+      amount_cents: 4500,
+      total: 12,
+      payment_method: 'pix',
+      categoryHint: 'internet',
     },
   ];
 

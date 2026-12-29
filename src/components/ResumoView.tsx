@@ -574,18 +574,44 @@ export function ResumoView({
           </div>
         </div>
 
-        <p className="text-xs text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
-          {t.period.realizedCashBalance}:{' '}
-          <span
-            className={`font-mono font-semibold ${
-              summary.realizedCashBalanceCents >= 0
-                ? 'text-[#1F211B] dark:text-[#F1F2F4]'
-                : 'text-[#B91C1C] dark:text-[#F87171]'
-            }`}
-          >
-            {formatCentsBRL(summary.realizedCashBalanceCents)}
-          </span>
-        </p>
+        <div className="text-left sm:text-right text-xs text-[#625F53] dark:text-[#A1A5B0] tabular-nums">
+          <p>
+            {t.period.realizedCashBalance}:{' '}
+            <span
+              className={`font-mono font-semibold ${
+                summary.realizedCashBalanceCents >= 0
+                  ? 'text-[#1F211B] dark:text-[#F1F2F4]'
+                  : 'text-[#B91C1C] dark:text-[#F87171]'
+              }`}
+            >
+              {formatCentsBRL(summary.realizedCashBalanceCents)}
+            </span>
+          </p>
+          {(summary.cashIncomePendingCents > 0 ||
+            summary.cashExpensePendingCents > 0) && (
+            <p className="mt-0.5 text-[11px]">
+              {lang === 'en'
+                ? 'After pending:'
+                : 'Previsto após pendentes:'}{' '}
+              <span
+                className={`font-mono font-medium ${
+                  summary.realizedCashBalanceCents +
+                    summary.cashIncomePendingCents -
+                    summary.cashExpensePendingCents >=
+                  0
+                    ? 'text-[#3F5A36] dark:text-[#93C5FD]'
+                    : 'text-[#B91C1C] dark:text-[#F87171]'
+                }`}
+              >
+                {formatCentsBRL(
+                  summary.realizedCashBalanceCents +
+                    summary.cashIncomePendingCents -
+                    summary.cashExpensePendingCents
+                )}
+              </span>
+            </p>
+          )}
+        </div>
       </div>
 
       {/* KPIs do período */}

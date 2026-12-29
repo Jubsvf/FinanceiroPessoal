@@ -74,7 +74,7 @@ const THEME_STORAGE_KEY = 'finplan_theme';
 const LANG_STORAGE_KEY = 'finplan_lang';
 const SIDEBAR_COLLAPSED_KEY = 'finplan_sidebar_collapsed';
 const CHART_SCOPE_STORAGE_KEY = 'finplan_chart_scope';
-const SCHEDULE_PRESET_DONE_KEY = 'finplan_schedule_dec26_jun27_expenses_v2_done';
+const SCHEDULE_PRESET_DONE_KEY = 'finplan_schedule_dec26_jun27_inter_pais_net_v5_done';
 
 const EMPTY_FILTERS: FilterState = {
   monthKey: 'ALL',
@@ -610,11 +610,16 @@ export default function App() {
   };
 
   const handleApplySchedulePreset = async () => {
+    const fresh = await transactionService.loadWorkspace();
+    const curAccounts = fresh.accounts;
+    const curCategories = fresh.categories;
+    const seenTransactions: Transaction[] = [...fresh.transactions];
+
     const entries = buildDec26Jun27Schedule();
 
     let checkingAcc =
-      accounts.find((a) => !a.archived_at && a.type === 'checking') ??
-      accounts.find(
+      curAccounts.find((a) => !a.archived_at && a.type === 'checking') ??
+      curAccounts.find(
         (a) =>
           !a.archived_at &&
           a.type !== 'benefit' &&
@@ -632,7 +637,9 @@ export default function App() {
       });
     }
 
-    let benefitAcc = accounts.find((a) => !a.archived_at && a.type === 'benefit');
+    let benefitAcc = curAccounts.find(
+      (a) => !a.archived_at && a.type === 'benefit'
+    );
     if (!benefitAcc) {
       benefitAcc = await transactionService.createAccount({
         name: 'Vale-alimentação',
@@ -643,20 +650,20 @@ export default function App() {
       });
     }
 
-    let salaryCat = categories.find(
+    let salaryCat = curCategories.find(
       (c) =>
         !c.archived_at &&
         c.kind === 'income' &&
         normalizeText(c.name).includes('salari')
     );
-    let benefitCat = categories.find(
+    let benefitCat = curCategories.find(
       (c) =>
         !c.archived_at &&
         c.kind === 'income' &&
         (normalizeText(c.name).includes('vale') ||
           normalizeText(c.name).includes('alimenta'))
     );
-    const fallbackIncomeCat = categories.find(
+    const fallbackIncomeCat = curCategories.find(
       (c) => !c.archived_at && c.kind === 'income'
     );
     if (!salaryCat) {
@@ -670,143 +677,279 @@ export default function App() {
         }));
     }
     if (!benefitCat) {
-      benefitCat =
-        fallbackIncomeCat ??
-        salaryCat;
+      benefitCat = fallbackIncomeCat ?? salaryCat;
     }
 
-    const today = todayISO();
     let addedCount = 0;
+    let updatedCount = 0;
     let skippedCount = 0;
 
-    for (const entry of entries) {
-      const targetAcc = entry.kind === 'salary' ? checkingAcc : benefitAcc;
-      const targetCat = entry.kind === 'salary' ? salaryCat : benefitCat;
+    try {
+      for (const entry of entries) {
+        const targetAcc = entry.kind === 'salary' ? checkingAcc : benefitAcc;
+        const targetCat = entry.kind === 'salary' ? salaryCat : benefitCat;
 
-      const exists = transactions.some((tx) => {
-        if (tx.type !== 'income') return false;
-        const txMonth = (tx.competence_month ?? '').slice(0, 7);
-        if (txMonth !== entry.competence_month) return false;
-        if (tx.account_id !== targetAcc.id) return false;
-        const normDesc = normalizeText(tx.description);
-        return entry.kind === 'salary'
-          ? normDesc.includes('salari')
-          : normDesc.includes('vale') || normDesc.includes('alimenta');
-      });
+        const existing = seenTransactions.find((tx) => {
+          if (tx.type !== 'income') return false;
+          const txMonth = (tx.competence_month ?? '').slice(0, 7);
+          if (txMonth !== entry.competence_month) return false;
+          if (tx.account_id !== targetAcc.id) return false;
+          const normDesc = normalizeText(tx.description);
+          return entry.kind === 'salary'
+            ? normDesc.includes('salari')
+            : normDesc.includes('vale') || normDesc.includes('alimenta');
+        });
 
-      if (exists) {
-        skippedCount += 1;
-        continue;
+        if (existing) {
+          if (existing.status !== 'paid') {
+            await transactionService.updateTransaction({
+              id: existing.id,
+              scope: 'single',
+              draft: {
+                type: existing.type,
+                description: existing.description,
+                amount_cents: existing.amount_cents,
+                transaction_date: existing.transaction_date,
+                competence_month: existing.competence_month,
+                due_date: null,
+                paid_at: existing.transaction_date,
+                status: 'paid',
+                category_id: existing.category_id ?? targetCat.id,
+                account_id: existing.account_id,
+                destination_account_id: null,
+                payment_method: existing.payment_method,
+                notes: existing.notes,
+              },
+            });
+            existing.status = 'paid';
+            updatedCount += 1;
+          } else {
+            skippedCount += 1;
+          }
+          continue;
+        }
+
+        const created = await transactionService.createTransaction({
+          draft: {
+            type: 'income',
+            description: entry.description,
+            amount_cents: entry.amount_cents,
+            transaction_date: entry.transaction_date,
+            competence_month: entry.competence_month,
+            due_date: null,
+            paid_at: entry.transaction_date,
+            status: 'paid',
+            category_id: targetCat.id,
+            account_id: targetAcc.id,
+            destination_account_id: null,
+            payment_method: entry.payment_method,
+            notes: 'Recebimento no último dia útil · financia o mês seguinte',
+          },
+        });
+        seenTransactions.push(...created);
+        addedCount += 1;
       }
 
-      const isAlreadyPast = entry.transaction_date <= today;
-      await transactionService.createTransaction({
-        draft: {
-          type: 'income',
-          description: entry.description,
-          amount_cents: entry.amount_cents,
-          transaction_date: entry.transaction_date,
-          competence_month: entry.competence_month,
-          due_date: null,
-          paid_at: isAlreadyPast ? entry.transaction_date : null,
-          status: isAlreadyPast ? 'paid' : 'pending',
-          category_id: targetCat.id,
-          account_id: targetAcc.id,
-          destination_account_id: null,
-          payment_method: entry.payment_method,
-          notes: 'Recebimento no último dia útil · financia o mês seguinte',
-        },
-      });
-      addedCount += 1;
-    }
-
-    const expenseEntries = buildJanMar27ExpenseSchedule();
-    const activeExpenseCats = categories.filter(
-      (c) => !c.archived_at && c.kind === 'expense'
-    );
-    const comprasCat = activeExpenseCats.find((c) =>
-      normalizeText(c.name).includes('compra')
-    );
-    const transporteCat = activeExpenseCats.find((c) =>
-      normalizeText(c.name).includes('transport')
-    );
-    let fallbackExpenseCat =
-      activeExpenseCats.find((c) => {
+      const expenseEntries = buildJanMar27ExpenseSchedule();
+      const activeExpenseCats = curCategories.filter(
+        (c) => !c.archived_at && c.kind === 'expense'
+      );
+      const comprasCat = activeExpenseCats.find((c) =>
+        normalizeText(c.name).includes('compra')
+      );
+      const transporteCat = activeExpenseCats.find((c) =>
+        normalizeText(c.name).includes('transport')
+      );
+      const internetCat = activeExpenseCats.find((c) => {
         const n = normalizeText(c.name);
         return (
-          n.includes('divid') ||
-          n.includes('emprest') ||
-          n.includes('cartao') ||
-          n.includes('conta') ||
-          n.includes('outro')
-        );
-      }) ?? activeExpenseCats[0];
-
-    if (!fallbackExpenseCat) {
-      fallbackExpenseCat = await transactionService.createCategory({
-        name: 'Outros',
-        kind: 'expense',
-        color: '#64748B',
-        icon: 'Tag',
-      });
-    }
-
-    for (const exp of expenseEntries) {
-      const normBase = normalizeText(exp.baseDescription);
-      const exists = transactions.some((tx) => {
-        if (tx.type !== 'expense') return false;
-        const txMonth = (tx.competence_month ?? '').slice(0, 7);
-        if (txMonth !== exp.competence_month) return false;
-        const normDesc = normalizeText(tx.description);
-        return (
-          normDesc.includes(normBase) && tx.amount_cents === exp.amount_cents
+          n.includes('internet') ||
+          n.includes('celular') ||
+          n.includes('assinat') ||
+          n.includes('telefone') ||
+          n.includes('comunica')
         );
       });
+      let fallbackExpenseCat =
+        activeExpenseCats.find((c) => {
+          const n = normalizeText(c.name);
+          return (
+            n.includes('divid') ||
+            n.includes('emprest') ||
+            n.includes('cartao') ||
+            n.includes('conta') ||
+            n.includes('outro')
+          );
+        }) ?? activeExpenseCats[0];
 
-      if (exists) {
-        skippedCount += 1;
-        continue;
+      if (!fallbackExpenseCat) {
+        fallbackExpenseCat = await transactionService.createCategory({
+          name: 'Outros',
+          kind: 'expense',
+          color: '#64748B',
+          icon: 'Tag',
+        });
       }
 
-      const targetCat =
-        exp.categoryHint === 'compras'
-          ? (comprasCat ?? fallbackExpenseCat)
-          : exp.categoryHint === 'transporte'
-            ? (transporteCat ?? fallbackExpenseCat)
-            : fallbackExpenseCat;
+      for (const exp of expenseEntries) {
+        const normBase = normalizeText(exp.baseDescription);
+        const existing = seenTransactions.find((tx) => {
+          if (tx.type !== 'expense') return false;
+          const txMonth = (tx.competence_month ?? '').slice(0, 7);
+          if (txMonth !== exp.competence_month) return false;
+          const normDesc = normalizeText(tx.description);
+          return (
+            normDesc.includes(normBase) && tx.amount_cents === exp.amount_cents
+          );
+        });
 
-      await transactionService.createTransaction({
-        draft: {
-          type: 'expense',
-          description: exp.description,
-          amount_cents: exp.amount_cents,
-          transaction_date: exp.transaction_date,
-          competence_month: exp.competence_month,
-          due_date: exp.due_date,
-          paid_at: null,
-          status: 'pending',
-          category_id: targetCat.id,
-          account_id: checkingAcc.id,
-          destination_account_id: null,
-          payment_method: exp.payment_method,
-          notes: `Parcela ${exp.installment_number}/${exp.installment_total}`,
-        },
-      });
-      addedCount += 1;
+        if (existing) {
+          if (existing.status !== 'pending') {
+            await transactionService.updateTransaction({
+              id: existing.id,
+              scope: 'single',
+              draft: {
+                type: existing.type,
+                description: existing.description,
+                amount_cents: existing.amount_cents,
+                transaction_date: existing.transaction_date,
+                competence_month: existing.competence_month,
+                due_date: existing.due_date ?? exp.due_date,
+                paid_at: null,
+                status: 'pending',
+                category_id: existing.category_id,
+                account_id: existing.account_id,
+                destination_account_id: null,
+                payment_method: existing.payment_method,
+                notes: existing.notes,
+              },
+            });
+            existing.status = 'pending';
+            updatedCount += 1;
+          } else {
+            skippedCount += 1;
+          }
+          continue;
+        }
+
+        const targetCat =
+          exp.categoryHint === 'compras'
+            ? (comprasCat ?? fallbackExpenseCat)
+            : exp.categoryHint === 'transporte'
+              ? (transporteCat ?? fallbackExpenseCat)
+              : exp.categoryHint === 'internet'
+                ? (internetCat ?? fallbackExpenseCat)
+                : fallbackExpenseCat;
+
+        const created = await transactionService.createTransaction({
+          draft: {
+            type: 'expense',
+            description: exp.description,
+            amount_cents: exp.amount_cents,
+            transaction_date: exp.transaction_date,
+            competence_month: exp.competence_month,
+            due_date: exp.due_date,
+            paid_at: null,
+            status: 'pending',
+            category_id: targetCat.id,
+            account_id: checkingAcc.id,
+            destination_account_id: null,
+            payment_method: exp.payment_method,
+            notes: `Parcela ${exp.installment_number}/${exp.installment_total}`,
+          },
+        });
+        seenTransactions.push(...created);
+        addedCount += 1;
+      }
+
+      setFilters(EMPTY_FILTERS);
+      handleDismissSchedulePreset();
+      showToast(
+        lang === 'en'
+          ? `${addedCount} added, ${updatedCount} updated (${skippedCount} unchanged).`
+          : `${addedCount} adicionado(s), ${updatedCount} atualizado(s) (receitas recebidas, dívidas pendentes).`
+      );
+    } finally {
+      await reloadWorkspace();
     }
+  };
 
-    await reloadWorkspace();
-    setFilters(EMPTY_FILTERS);
-    handleDismissSchedulePreset();
-    showToast(
-      lang === 'en'
-        ? skippedCount > 0
-          ? `${addedCount} scheduled entries added (${skippedCount} already existed).`
-          : `${addedCount} scheduled entries added.`
-        : skippedCount > 0
-          ? `${addedCount} lançamento(s) adicionado(s) (${skippedCount} já existia(m)).`
-          : `${addedCount} lançamentos adicionados (receitas e parcelas).`
-    );
+  const handleRemoveDuplicates = async (ids: string[]) => {
+    const removed: Transaction[] = [];
+    try {
+      for (const id of ids) {
+        const deleted = await transactionService.deleteTransaction({
+          id,
+          scope: 'single',
+        });
+        removed.push(...deleted);
+      }
+      await reloadWorkspace();
+      showToast(
+        lang === 'en'
+          ? `${removed.length} duplicate(s) removed.`
+          : `${removed.length} duplicado(s) removido(s).`,
+        removed
+      );
+    } catch (err) {
+      await reloadWorkspace();
+      showToast(
+        extractErrorMessage(
+          err,
+          lang === 'en'
+            ? 'Could not remove duplicates.'
+            : 'Erro ao remover duplicados.',
+          lang
+        )
+      );
+    }
+  };
+
+  const handleMarkPendingAsPaid = async (targets: Transaction[]) => {
+    if (targets.length === 0) return;
+    let updatedCount = 0;
+    try {
+      for (const tx of targets) {
+        if (tx.status === 'paid') continue;
+        await transactionService.updateTransaction({
+          id: tx.id,
+          scope: 'single',
+          draft: {
+            type: tx.type,
+            description: tx.description,
+            amount_cents: tx.amount_cents,
+            transaction_date: tx.transaction_date,
+            competence_month: tx.competence_month,
+            due_date: null,
+            paid_at: tx.transaction_date,
+            status: 'paid',
+            category_id: tx.category_id,
+            account_id: tx.account_id,
+            destination_account_id: tx.destination_account_id,
+            payment_method: tx.payment_method,
+            notes: tx.notes,
+          },
+        });
+        updatedCount += 1;
+      }
+      showToast(
+        lang === 'en'
+          ? `${updatedCount} pending entry(ies) marked as paid.`
+          : `${updatedCount} lançamento(s) marcado(s) como pago/recebido.`
+      );
+    } catch (err) {
+      showToast(
+        extractErrorMessage(
+          err,
+          lang === 'en'
+            ? 'Could not mark pending entries as paid.'
+            : 'Não foi possível marcar os pendentes como pagos.',
+          lang
+        )
+      );
+    } finally {
+      await reloadWorkspace();
+    }
   };
 
   const handleConfirmDelete = async (scope: SeriesEditScope) => {
@@ -1460,6 +1603,8 @@ export default function App() {
                   showSchedulePreset={!schedulePresetDone}
                   onApplySchedulePreset={handleApplySchedulePreset}
                   onDismissSchedulePreset={handleDismissSchedulePreset}
+                  onRemoveDuplicates={handleRemoveDuplicates}
+                  onMarkPendingAsPaid={handleMarkPendingAsPaid}
                 />
               )}
 

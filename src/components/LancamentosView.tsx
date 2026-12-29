@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { findExactDuplicateGroups } from '../utils/duplicates';
 import {
   Language,
   PAYMENT_METHOD_LABELS_I18N,
@@ -48,6 +49,8 @@ interface LancamentosViewProps {
   showSchedulePreset?: boolean;
   onApplySchedulePreset?: () => Promise<void>;
   onDismissSchedulePreset?: () => void;
+  onRemoveDuplicates?: (ids: string[]) => Promise<void>;
+  onMarkPendingAsPaid?: (targets: Transaction[]) => Promise<void>;
 }
 
 export function LancamentosView({
@@ -65,6 +68,8 @@ export function LancamentosView({
   showSchedulePreset = false,
   onApplySchedulePreset,
   onDismissSchedulePreset,
+  onRemoveDuplicates,
+  onMarkPendingAsPaid,
 }: LancamentosViewProps) {
   const t = UI_TEXT[lang].ledger;
   const methodLabels = PAYMENT_METHOD_LABELS_I18N[lang];
@@ -72,6 +77,18 @@ export function LancamentosView({
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [applyingPreset, setApplyingPreset] = useState(false);
   const [presetError, setPresetError] = useState<string | null>(null);
+  const [showDupPreview, setShowDupPreview] = useState(false);
+  const [removingDups, setRemovingDups] = useState(false);
+  const [markingPaid, setMarkingPaid] = useState(false);
+
+  const duplicateGroups = useMemo(
+    () => findExactDuplicateGroups(transactions),
+    [transactions]
+  );
+  const duplicateIds = useMemo(
+    () => duplicateGroups.flatMap((g) => g.duplicates.map((d) => d.id)),
+    [duplicateGroups]
+  );
 
   const accountMap = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
@@ -165,13 +182,13 @@ export function LancamentosView({
             <div className="min-w-0">
               <p className="text-xs font-semibold text-[#1F211B] dark:text-[#F1F2F4]">
                 {lang === 'en'
-                  ? 'Quick schedule: Income (Dec/26–Jun/27) & Installments (Jan–Mar/27)'
-                  : 'Agenda pronta: Salário, Vale e Parcelas (Dez/26 a Jun/27)'}
+                  ? 'Quick schedule: Income, Installments, Inter, Parents & Mobile'
+                  : 'Agenda pronta: Receitas, Parcelas, Inter, Pais e Internet'}
               </p>
               <p className="text-[11px] text-[#455640] dark:text-[#A1A5B0] mt-0.5 tabular-nums">
                 {lang === 'en'
-                  ? '14 incomes (Salary R$ 1,450→1,800 + Voucher R$ 705) + 16 expense installments (Relógio, Itaú, 99, Nubank) · skips duplicates'
-                  : '14 receitas (Salário R$ 1.450→1.800 + Vale R$ 705) + 16 parcelas (Relógio do Lucas, Itaú, 99 app, Nubank) · sem duplicar'}
+                  ? 'Salary & Voucher set as received · Installments, Inter (14x), Parents (7x) & Mobile internet (12x R$ 45 until Dec/27) as pending · skips duplicates'
+                  : 'Salário e Vale como recebidos · Parcelas, Inter (14x), Ajuda aos pais (7x) e Internet do celular (12x R$ 45 até dez/27) como pendentes · sem duplicar'}
               </p>
               {presetError && (
                 <p
@@ -225,6 +242,85 @@ export function LancamentosView({
               </button>
             )}
           </div>
+        </section>
+      )}
+
+      {/* Aviso de lançamentos exatamente duplicados com revisão antes de remover */}
+      {onRemoveDuplicates && duplicateIds.length > 0 && (
+        <section className="bg-[#FEF3C7]/70 dark:bg-[#2A2417] border border-[#D97706]/30 dark:border-[#FBBF24]/30 rounded-xl px-4 py-3.5 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[#92400E] dark:text-[#FDE68A]">
+                {lang === 'en'
+                  ? `Found ${duplicateIds.length} exact duplicate transaction(s)`
+                  : `Encontramos ${duplicateIds.length} lançamento${duplicateIds.length === 1 ? '' : 's'} duplicado${duplicateIds.length === 1 ? '' : 's'}`}
+              </p>
+              <p className="text-[11px] text-[#92400E]/85 dark:text-[#FDE68A]/80 mt-0.5">
+                {lang === 'en'
+                  ? 'Same type, description, amount, date and account. Keeps 1 original copy.'
+                  : 'Mesmo tipo, descrição, valor, data e conta. Mantém sempre 1 cópia original.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowDupPreview((v) => !v)}
+                className="h-8 px-3 text-xs font-medium text-[#92400E] dark:text-[#FDE68A] bg-white/70 dark:bg-black/20 hover:bg-white dark:hover:bg-black/30 rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                {showDupPreview
+                  ? lang === 'en'
+                    ? 'Hide list'
+                    : 'Ocultar lista'
+                  : lang === 'en'
+                    ? 'Review'
+                    : 'Revisar'}
+              </button>
+              <button
+                type="button"
+                disabled={removingDups}
+                onClick={async () => {
+                  setRemovingDups(true);
+                  try {
+                    await onRemoveDuplicates(duplicateIds);
+                    setShowDupPreview(false);
+                  } finally {
+                    setRemovingDups(false);
+                  }
+                }}
+                className="h-8 px-3.5 text-xs font-medium text-white bg-[#B45309] hover:bg-[#92400E] disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                {removingDups
+                  ? lang === 'en'
+                    ? 'Removing...'
+                    : 'Removendo...'
+                  : lang === 'en'
+                    ? `Remove extras (${duplicateIds.length})`
+                    : `Remover extras (${duplicateIds.length})`}
+              </button>
+            </div>
+          </div>
+
+          {showDupPreview && (
+            <div className="border-t border-[#D97706]/20 dark:border-[#FBBF24]/20 pt-2.5 max-h-56 overflow-y-auto table-scroll space-y-1">
+              {duplicateGroups.map((g) => (
+                <div
+                  key={g.key}
+                  className="flex items-center justify-between gap-3 text-[11px] text-[#78350F] dark:text-[#FEF3C7] tabular-nums"
+                >
+                  <span className="truncate">
+                    {formatISODateBR(g.keep.transaction_date)} ·{' '}
+                    {g.keep.description}
+                  </span>
+                  <span className="font-mono shrink-0">
+                    {formatCentsBRL(g.keep.amount_cents)} ·{' '}
+                    {lang === 'en'
+                      ? `-${g.duplicates.length} extra`
+                      : `remover ${g.duplicates.length}`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
@@ -372,11 +468,41 @@ export function LancamentosView({
 
       {/* Lista responsiva */}
       <section className="bg-[#FAF6EE] dark:bg-[#16171B] border border-[#DFD6C5] dark:border-[#282A33] rounded-xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-[#DFD6C5] dark:border-[#282A33] flex items-center justify-between text-xs text-[#625F53] dark:text-[#A1A5B0]">
+        <div className="px-5 py-3 border-b border-[#DFD6C5] dark:border-[#282A33] flex flex-wrap items-center justify-between gap-2 text-xs text-[#625F53] dark:text-[#A1A5B0]">
           <span className="tabular-nums">
             {filtered.length}{' '}
             {filtered.length === 1 ? t.singleCount : t.pluralCount}
           </span>
+          {onMarkPendingAsPaid &&
+            filtered.some(
+              (tx) => tx.status === 'pending' && tx.type === 'income'
+            ) && (
+              <button
+                type="button"
+                disabled={markingPaid}
+                onClick={async () => {
+                  const targets = filtered.filter(
+                    (tx) => tx.status === 'pending' && tx.type === 'income'
+                  );
+                  setMarkingPaid(true);
+                  try {
+                    await onMarkPendingAsPaid(targets);
+                  } finally {
+                    setMarkingPaid(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2E6F40] dark:text-[#6EE792] hover:underline underline-offset-4 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {markingPaid
+                  ? lang === 'en'
+                    ? 'Updating...'
+                    : 'Atualizando...'
+                  : lang === 'en'
+                    ? `Mark incomes as received (${filtered.filter((tx) => tx.status === 'pending' && tx.type === 'income').length})`
+                    : `Marcar receitas como recebidas (${filtered.filter((tx) => tx.status === 'pending' && tx.type === 'income').length})`}
+              </button>
+            )}
         </div>
 
         {filtered.length === 0 ? (
