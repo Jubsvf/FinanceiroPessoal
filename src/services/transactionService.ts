@@ -50,6 +50,42 @@ function nowISO(): string {
   return new Date().toISOString();
 }
 
+const GOAL_DEADLINES_KEY = 'finplan_goal_deadlines_v1';
+
+function readGoalDeadlines(): Record<string, string | null> {
+  try {
+    const raw = window.localStorage.getItem(GOAL_DEADLINES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string | null>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveGoalDeadlineLocal(accountId: string, targetDate: string | null | undefined): void {
+  try {
+    const map = readGoalDeadlines();
+    if (targetDate) {
+      map[accountId] = targetDate;
+    } else {
+      delete map[accountId];
+    }
+    window.localStorage.setItem(GOAL_DEADLINES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function isMissingTargetDateCol(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: string; message?: string };
+  return (
+    (e.code === 'PGRST204' || e.code === '42703') &&
+    String(e.message ?? '').includes('target_date')
+  );
+}
+
 function normalizeUuid(value: string | null | undefined): string | null {
   if (!value) return null;
   const trimmed = value.trim();
@@ -340,6 +376,13 @@ export const transactionService = {
     let categories = (catRes.data ?? []) as Category[];
     const recurrenceRules = (recRes.data ?? []) as RecurrenceRule[];
     let transactions = (txRes.data ?? []) as Transaction[];
+
+    // Preserva prazos salvos localmente se a coluna target_date ainda não existir no Supabase
+    const localDeadlines = readGoalDeadlines();
+    accounts = accounts.map((acc) => ({
+      ...acc,
+      target_date: acc.target_date ?? localDeadlines[acc.id] ?? null,
+    }));
 
     // Primeiro acesso de uma conta nova: cria contas e categorias iniciais
     if (accounts.length === 0) {
@@ -877,9 +920,14 @@ export const transactionService = {
     input: Pick<
       Account,
       'name' | 'type' | 'initial_balance_cents' | 'goal_amount_cents' | 'color'
-    >
+    > & { target_date?: string | null }
   ): Promise<Account> {
     const ts = nowISO();
+    const cleanTargetDate =
+      input.type === 'savings_goal' && input.target_date
+        ? input.target_date
+        : null;
+
     if (!isSupabaseConfigured || !supabase) {
       const local = readLocalWorkspace();
       const account: Account = {
@@ -891,6 +939,7 @@ export const transactionService = {
           input.type === 'savings_goal' && input.goal_amount_cents
             ? Math.round(input.goal_amount_cents)
             : null,
+        target_date: cleanTargetDate,
         color: input.color,
         archived_at: null,
         created_at: ts,
@@ -902,23 +951,54 @@ export const transactionService = {
     }
 
     const userId = await getCurrentUserId();
-    const { data, error } = await supabase
+    const basePayload: {
+      user_id: string;
+      name: string;
+      type: Account['type'];
+      initial_balance_cents: number;
+      goal_amount_cents: number | null;
+      color: string;
+      target_date?: string | null;
+    } = {
+      user_id: userId,
+      name: input.name.trim(),
+      type: input.type,
+      initial_balance_cents: Math.round(input.initial_balance_cents),
+      goal_amount_cents:
+        input.type === 'savings_goal' && input.goal_amount_cents
+          ? Math.round(input.goal_amount_cents)
+          : null,
+      color: input.color,
+    };
+
+    const insertPayload = cleanTargetDate
+      ? { ...basePayload, target_date: cleanTargetDate }
+      : basePayload;
+
+    const insertRes = await supabase
       .from('accounts')
-      .insert({
-        user_id: userId,
-        name: input.name.trim(),
-        type: input.type,
-        initial_balance_cents: Math.round(input.initial_balance_cents),
-        goal_amount_cents:
-          input.type === 'savings_goal' && input.goal_amount_cents
-            ? Math.round(input.goal_amount_cents)
-            : null,
-        color: input.color,
-      })
+      .insert(insertPayload)
       .select('*')
       .single();
-    if (error) throw toAppError(error, 'Não foi possível criar a conta.');
-    return data as Account;
+
+    if (insertRes.error && cleanTargetDate && isMissingTargetDateCol(insertRes.error)) {
+      const fallbackRes = await supabase
+        .from('accounts')
+        .insert(basePayload)
+        .select('*')
+        .single();
+      if (fallbackRes.error) {
+        throw toAppError(fallbackRes.error, 'Não foi possível criar a conta.');
+      }
+      const created = fallbackRes.data as Account;
+      saveGoalDeadlineLocal(created.id, cleanTargetDate);
+      return { ...created, target_date: cleanTargetDate };
+    }
+
+    if (insertRes.error) {
+      throw toAppError(insertRes.error, 'Não foi possível criar a conta.');
+    }
+    return insertRes.data as Account;
   },
 
   async updateAccount(
@@ -929,6 +1009,7 @@ export const transactionService = {
         | 'name'
         | 'initial_balance_cents'
         | 'goal_amount_cents'
+        | 'target_date'
         | 'color'
         | 'archived_at'
       >
@@ -948,7 +1029,71 @@ export const transactionService = {
       .from('accounts')
       .update({ ...patch, updated_at: ts })
       .eq('id', id);
+
+    if (error && 'target_date' in patch && isMissingTargetDateCol(error)) {
+      const rest = { ...patch };
+      const deadline = rest.target_date;
+      delete rest.target_date;
+      const retry = await supabase
+        .from('accounts')
+        .update({ ...rest, updated_at: ts })
+        .eq('id', id);
+      if (retry.error) {
+        throw toAppError(retry.error, 'Não foi possível atualizar a conta.');
+      }
+      saveGoalDeadlineLocal(id, deadline);
+      return;
+    }
+
     if (error) throw toAppError(error, 'Não foi possível atualizar a conta.');
+    if ('target_date' in patch) {
+      saveGoalDeadlineLocal(id, patch.target_date);
+    }
+  },
+
+  async deleteOrArchiveGoal(
+    id: string,
+    hasTransactions: boolean
+  ): Promise<'deleted' | 'archived'> {
+    const ts = nowISO();
+    saveGoalDeadlineLocal(id, null);
+
+    if (!isSupabaseConfigured || !supabase) {
+      const local = readLocalWorkspace();
+      if (hasTransactions) {
+        local.accounts = local.accounts.map((a) =>
+          a.id === id ? { ...a, archived_at: ts, updated_at: ts } : a
+        );
+        writeLocalWorkspace(local);
+        return 'archived';
+      }
+      local.accounts = local.accounts.filter((a) => a.id !== id);
+      writeLocalWorkspace(local);
+      return 'deleted';
+    }
+
+    if (hasTransactions) {
+      const { error } = await supabase
+        .from('accounts')
+        .update({ archived_at: ts, updated_at: ts })
+        .eq('id', id);
+      if (error) throw toAppError(error, 'Não foi possível remover a caixinha.');
+      return 'archived';
+    }
+
+    const { error } = await supabase.from('accounts').delete().eq('id', id);
+    if (error) {
+      // Se houver referência FK histórica, arquiva com segurança
+      const arch = await supabase
+        .from('accounts')
+        .update({ archived_at: ts, updated_at: ts })
+        .eq('id', id);
+      if (arch.error) {
+        throw toAppError(arch.error, 'Não foi possível remover a caixinha.');
+      }
+      return 'archived';
+    }
+    return 'deleted';
   },
 
   async createCategory(

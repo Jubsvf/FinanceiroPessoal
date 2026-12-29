@@ -5,7 +5,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Session } from '@supabase/supabase-js';
-import { Info, LogOut, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Info,
+  LogOut,
+  Moon,
+  RotateCcw,
+  Sun,
+} from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
 import { CaixinhasView } from './components/CaixinhasView';
 import {
@@ -18,17 +27,22 @@ import { MaisView } from './components/MaisView';
 import { ResumoView } from './components/ResumoView';
 import { Sidebar } from './components/Sidebar';
 import { TransactionModal } from './components/TransactionModal';
+import { WishlistView } from './components/WishlistView';
 import { Language, PeriodGranularity, UI_TEXT } from './i18n/translations';
 import {
   calculateAccountBalances,
+  calculateAccountSnapshotSlices,
   calculateCashFlowSeries,
   calculatePeriodCategoryExpenses,
+  calculatePeriodPaymentMethodExpenses,
   calculatePeriodSummary,
   calculateYearMonthlyFlow,
+  ExpenseScope,
   transactionMatchesPeriod,
 } from './services/financeMath';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { transactionService } from './services/transactionService';
+import { wishlistService } from './services/wishlistService';
 import {
   Account,
   AccountType,
@@ -44,12 +58,16 @@ import {
   Transaction,
   TransactionDraft,
   TransactionType,
+  WishlistDraft,
+  WishlistItem,
 } from './types/finance';
 import { currentCompetenceMonth, todayISO } from './utils/dates';
 import { extractErrorMessage } from './utils/errors';
 
 const THEME_STORAGE_KEY = 'finplan_theme';
 const LANG_STORAGE_KEY = 'finplan_lang';
+const SIDEBAR_COLLAPSED_KEY = 'finplan_sidebar_collapsed';
+const CHART_SCOPE_STORAGE_KEY = 'finplan_chart_scope';
 
 const EMPTY_FILTERS: FilterState = {
   monthKey: 'ALL',
@@ -86,12 +104,36 @@ function readInitialLang(): Language {
   return 'pt';
 }
 
+function readInitialSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readInitialChartScope(): ExpenseScope {
+  try {
+    const saved = window.localStorage.getItem(CHART_SCOPE_STORAGE_KEY);
+    if (saved === 'all' || saved === 'main' || saved === 'benefit') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'all';
+}
+
 export default function App() {
   const isDemo = !isSupabaseConfigured;
 
-  // Tema e idioma persistidos
+  // Tema, idioma, sidebar e escopo dos gráficos persistidos
   const [theme, setTheme] = useState<'light' | 'dark'>(readInitialTheme);
   const [lang, setLang] = useState<Language>(readInitialLang);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    readInitialSidebarCollapsed
+  );
+  const [expenseScope, setExpenseScope] = useState<ExpenseScope>(
+    readInitialChartScope
+  );
   const isDark = theme === 'dark';
   const t = UI_TEXT[lang];
 
@@ -113,9 +155,29 @@ export default function App() {
     }
   }, [lang]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        SIDEBAR_COLLAPSED_KEY,
+        sidebarCollapsed ? '1' : '0'
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHART_SCOPE_STORAGE_KEY, expenseScope);
+    } catch {
+      // ignore storage errors
+    }
+  }, [expenseScope]);
+
   // Auth (apenas quando Supabase está configurado)
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(isDemo);
+  const sessionUserId = session?.user?.id ?? null;
 
   // Navegação e estado principal
   const [activeView, setActiveView] = useState<AppView>('resumo');
@@ -132,6 +194,8 @@ export default function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [recurrenceRules, setRecurrenceRules] = useState<RecurrenceRule[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [wishlistItems, setWishlistItems] = useState<WishlistItem[]>([]);
+  const [wishlistLocalFallback, setWishlistLocalFallback] = useState(isDemo);
   const [loadingData, setLoadingData] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -169,7 +233,7 @@ export default function App() {
     []
   );
 
-  // Inicialização de sessão Supabase
+  // Inicialização de sessão Supabase (evita recarregar ao alternar abas do navegador)
   useEffect(() => {
     if (isDemo || !supabase) return;
 
@@ -180,12 +244,21 @@ export default function App() {
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
-        setSession(nextSession ?? null);
+        setSession((prev) => {
+          if (
+            prev?.user?.id === nextSession?.user?.id &&
+            prev?.access_token === nextSession?.access_token
+          ) {
+            return prev;
+          }
+          return nextSession ?? null;
+        });
         if (!nextSession) {
           setAccounts([]);
           setCategories([]);
           setRecurrenceRules([]);
           setTransactions([]);
+          setWishlistItems([]);
         }
       }
     );
@@ -195,36 +268,45 @@ export default function App() {
     };
   }, [isDemo]);
 
+  const langRef = useRef<Language>(lang);
+  langRef.current = lang;
+
   const reloadWorkspace = useCallback(async () => {
-    if (!isDemo && !session) return;
+    if (!isDemo && !sessionUserId) return;
     setLoadingData(true);
     setLoadError(null);
     try {
-      const snap = await transactionService.loadWorkspace();
+      const [snap, wishRes] = await Promise.all([
+        transactionService.loadWorkspace(),
+        wishlistService.load(),
+      ]);
       setAccounts(snap.accounts);
       setCategories(snap.categories);
       setRecurrenceRules(snap.recurrenceRules);
       setTransactions(snap.transactions);
+      setWishlistItems(wishRes.items);
+      setWishlistLocalFallback(wishRes.storageMode === 'local');
     } catch (err) {
+      const curLang = langRef.current;
       setLoadError(
         extractErrorMessage(
           err,
-          lang === 'en'
+          curLang === 'en'
             ? 'Could not load your data.'
             : 'Não foi possível carregar os dados.',
-          lang
+          curLang
         )
       );
     } finally {
       setLoadingData(false);
     }
-  }, [isDemo, session, lang]);
+  }, [isDemo, sessionUserId]);
 
   useEffect(() => {
     if (!authReady) return;
-    if (!isDemo && !session) return;
+    if (!isDemo && !sessionUserId) return;
     void reloadWorkspace();
-  }, [authReady, isDemo, session, reloadWorkspace]);
+  }, [authReady, isDemo, sessionUserId, reloadWorkspace]);
 
   // Cálculos derivados (centavos inteiros)
   const accountBalances = useMemo(
@@ -248,9 +330,21 @@ export default function App() {
   const cashFlowSeries = useMemo(
     () =>
       granularity === 'year'
-        ? calculateYearMonthlyFlow(anchorYear, accounts, transactions, lang)
-        : calculateCashFlowSeries(selectedMonth, 6, accounts, transactions),
-    [granularity, anchorYear, selectedMonth, accounts, transactions, lang]
+        ? calculateYearMonthlyFlow(
+            anchorYear,
+            accounts,
+            transactions,
+            lang,
+            expenseScope
+          )
+        : calculateCashFlowSeries(
+            selectedMonth,
+            6,
+            accounts,
+            transactions,
+            expenseScope
+          ),
+    [granularity, anchorYear, selectedMonth, accounts, transactions, lang, expenseScope]
   );
 
   const periodCategoryExpenses = useMemo(
@@ -262,7 +356,9 @@ export default function App() {
         anchorYear,
         categories,
         accounts,
-        transactions
+        transactions,
+        expenseScope,
+        t.ledger.noCategory
       ),
     [
       granularity,
@@ -272,7 +368,39 @@ export default function App() {
       categories,
       accounts,
       transactions,
+      expenseScope,
+      t.ledger.noCategory,
     ]
+  );
+
+  const paymentMethodExpenses = useMemo(
+    () =>
+      calculatePeriodPaymentMethodExpenses(
+        granularity,
+        anchorDateISO,
+        selectedMonth,
+        anchorYear,
+        accounts,
+        transactions,
+        expenseScope,
+        lang
+      ),
+    [
+      granularity,
+      anchorDateISO,
+      selectedMonth,
+      anchorYear,
+      accounts,
+      transactions,
+      expenseScope,
+      lang,
+    ]
+  );
+
+  const accountSnapshots = useMemo(
+    () =>
+      calculateAccountSnapshotSlices(accounts, accountBalances, expenseScope),
+    [accounts, accountBalances, expenseScope]
   );
 
   const hasPeriodTx = useMemo(
@@ -452,6 +580,7 @@ export default function App() {
     type: AccountType;
     initial_balance_cents: number;
     goal_amount_cents: number | null;
+    target_date?: string | null;
     color: string;
   }) => {
     await transactionService.createAccount(input);
@@ -460,6 +589,75 @@ export default function App() {
       lang === 'en'
         ? `Account "${input.name}" created.`
         : `Conta "${input.name}" criada.`
+    );
+  };
+
+  const handleUpdateCaixinha = async (
+    id: string,
+    patch: {
+      name: string;
+      goal_amount_cents: number | null;
+      target_date: string | null;
+      color: string;
+    }
+  ) => {
+    await transactionService.updateAccount(id, patch);
+    await reloadWorkspace();
+    showToast(lang === 'en' ? 'Goal updated.' : 'Caixinha atualizada.');
+  };
+
+  const handleDeleteCaixinha = async (payload: {
+    goal: Account;
+    balanceCents: number;
+    refundToAccountId: string | null;
+    hasTransactions: boolean;
+  }) => {
+    const { goal, balanceCents, refundToAccountId, hasTransactions } = payload;
+
+    if (balanceCents > 0 && refundToAccountId) {
+      const today = todayISO();
+      await transactionService.createTransaction({
+        draft: {
+          type: 'transfer',
+          description:
+            lang === 'en'
+              ? `Refund from goal "${goal.name}"`
+              : `Estorno da caixinha "${goal.name}"`,
+          amount_cents: balanceCents,
+          transaction_date: today,
+          competence_month: today.slice(0, 7),
+          due_date: null,
+          paid_at: today,
+          status: 'paid',
+          category_id: null,
+          account_id: goal.id,
+          destination_account_id: refundToAccountId,
+          payment_method: 'transfer',
+          notes:
+            lang === 'en'
+              ? 'Automatic refund when deleting savings goal.'
+              : 'Estorno automático ao excluir a caixinha.',
+        },
+      });
+    }
+
+    const result = await transactionService.deleteOrArchiveGoal(
+      goal.id,
+      hasTransactions || balanceCents > 0
+    );
+    await reloadWorkspace();
+    showToast(
+      balanceCents > 0 && refundToAccountId
+        ? lang === 'en'
+          ? 'Goal removed and balance returned to your main account.'
+          : 'Caixinha removida e saldo devolvido para a conta principal.'
+        : result === 'archived'
+          ? lang === 'en'
+            ? 'Goal archived to preserve history.'
+            : 'Caixinha arquivada para preservar o histórico.'
+          : lang === 'en'
+            ? 'Goal deleted.'
+            : 'Caixinha excluída.'
     );
   };
 
@@ -485,11 +683,103 @@ export default function App() {
     );
   };
 
+  const handleUpdateCategory = async (
+    id: string,
+    patch: { name: string; color: string; icon: string }
+  ) => {
+    await transactionService.updateCategory(id, patch);
+    await reloadWorkspace();
+    showToast(
+      lang === 'en' ? 'Category updated.' : 'Categoria atualizada.'
+    );
+  };
+
   const handleArchiveCategory = async (id: string, archive: boolean) => {
     await transactionService.updateCategory(id, {
       archived_at: archive ? new Date().toISOString() : null,
     });
     await reloadWorkspace();
+  };
+
+  const handleCreateWishlist = async (draft: WishlistDraft) => {
+    const res = await wishlistService.create(draft, wishlistLocalFallback);
+    setWishlistLocalFallback(res.storageMode === 'local');
+    const wishRes = await wishlistService.load();
+    setWishlistItems(wishRes.items);
+    setWishlistLocalFallback(wishRes.storageMode === 'local');
+    showToast(lang === 'en' ? 'Item added to wishlist.' : 'Desejo salvo na lista.');
+  };
+
+  const handleUpdateWishlist = async (
+    id: string,
+    patch: Partial<
+      Pick<
+        WishlistItem,
+        | 'name'
+        | 'url'
+        | 'price_cents'
+        | 'saved_date'
+        | 'status'
+        | 'notes'
+        | 'resolved_at'
+      >
+    >
+  ) => {
+    await wishlistService.update(id, patch, wishlistLocalFallback);
+    const wishRes = await wishlistService.load();
+    setWishlistItems(wishRes.items);
+    setWishlistLocalFallback(wishRes.storageMode === 'local');
+  };
+
+  const handleDeleteWishlist = async (id: string) => {
+    await wishlistService.remove(id, wishlistLocalFallback);
+    const wishRes = await wishlistService.load();
+    setWishlistItems(wishRes.items);
+    setWishlistLocalFallback(wishRes.storageMode === 'local');
+    showToast(lang === 'en' ? 'Item removed.' : 'Desejo excluído.');
+  };
+
+  const handleConfirmWishlistBought = async (payload: {
+    item: WishlistItem;
+    accountId: string;
+    categoryId: string | null;
+    transactionDate: string;
+    competenceMonth: string;
+  }) => {
+    const { item, accountId, categoryId, transactionDate, competenceMonth } =
+      payload;
+    const created = await transactionService.createTransaction({
+      draft: {
+        type: 'expense',
+        description: item.name,
+        amount_cents: item.price_cents,
+        transaction_date: transactionDate,
+        competence_month: competenceMonth,
+        due_date: null,
+        paid_at: transactionDate,
+        status: 'paid',
+        category_id: categoryId,
+        account_id: accountId,
+        destination_account_id: null,
+        payment_method: 'pix',
+        notes: item.notes ?? (item.url ? `Link: ${item.url}` : null),
+      },
+    });
+    await wishlistService.update(
+      item.id,
+      {
+        status: 'bought',
+        linked_transaction_id: created[0]?.id ?? null,
+        resolved_at: new Date().toISOString(),
+      },
+      wishlistLocalFallback
+    );
+    await reloadWorkspace();
+    showToast(
+      lang === 'en'
+        ? 'Marked as bought and debited from your balance.'
+        : 'Marcado como comprado e descontado do seu saldo.'
+    );
   };
 
   const handleToggleRecurrence = async (id: string, active: boolean) => {
@@ -557,7 +847,7 @@ export default function App() {
   // Enquanto verifica sessão do Supabase
   if (!authReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F6F7F5] dark:bg-[#0F140E] text-sm text-[#5A6357] dark:text-[#9BA896]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F3EDE2] dark:bg-[#0F140E] text-sm text-[#625F53] dark:text-[#9BA896]">
         {lang === 'en' ? 'Loading...' : 'Carregando...'}
       </div>
     );
@@ -573,7 +863,7 @@ export default function App() {
     accounts[0]?.id;
 
   return (
-    <div className="min-h-screen flex bg-[#F6F7F5] dark:bg-[#0F140E] text-[#161B15] dark:text-[#EAF0E7]">
+    <div className="min-h-screen flex bg-[#F3EDE2] dark:bg-[#0F140E] text-[#1F211B] dark:text-[#EAF0E7]">
       <Sidebar
         activeView={activeView}
         onSelectView={(v) => {
@@ -582,6 +872,8 @@ export default function App() {
             setFilters((f) => ({ ...f, monthKey: selectedMonth }));
           }
         }}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         userEmail={session?.user?.email ?? null}
         isDemo={isDemo}
         lang={lang}
@@ -592,7 +884,7 @@ export default function App() {
         {isDemo && (
           <div
             role="status"
-            className="bg-[#EEF2EC] dark:bg-[#1A2417] border-b border-[#C8D4C2] dark:border-[#2C3B28] px-4 sm:px-6 py-2 text-xs text-[#23331E] dark:text-[#CBE3C0] flex items-center justify-center gap-2 text-center"
+            className="bg-[#E8EDE2] dark:bg-[#1A2417] border-b border-[#C3CEB8] dark:border-[#2C3B28] px-4 sm:px-6 py-2 text-xs text-[#23331E] dark:text-[#CBE3C0] flex items-center justify-center gap-2 text-center"
           >
             <Info
               className="h-3.5 w-3.5 shrink-0 text-[#3F5A36] dark:text-[#86C976]"
@@ -603,18 +895,23 @@ export default function App() {
         )}
 
         {/* Top bar com controles compactos de Idioma e Tema */}
-        <header className="sticky top-0 z-20 h-14 bg-white/95 dark:bg-[#141A13]/95 backdrop-blur-xs border-b border-[#E2E5DF] dark:border-[#273125] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-14 bg-[#FAF6EE]/95 dark:bg-[#141A13]/95 backdrop-blur-xs border-b border-[#DFD6C5] dark:border-[#273125] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
+            <img
+              src="/finplan-icon.jpg"
+              alt="FinPlan"
+              className="lg:hidden h-7 w-7 rounded-lg object-cover shrink-0 border border-[#DFD6C5] dark:border-[#2E3A2B]"
+            />
             <span className="lg:hidden font-bold text-[#23331E] dark:text-[#DCE8D6] tracking-tight whitespace-nowrap">
               FinPlan
             </span>
             <span
-              className="lg:hidden text-[#C8CEC5] dark:text-[#3E4B3B]"
+              className="lg:hidden text-[#C3B9A6] dark:text-[#3E4B3B]"
               aria-hidden="true"
             >
               /
             </span>
-            <h1 className="text-base font-semibold text-[#161B15] dark:text-[#EAF0E7] truncate">
+            <h1 className="text-base font-semibold text-[#1F211B] dark:text-[#EAF0E7] truncate">
               {t.nav[activeView]}
             </h1>
           </div>
@@ -624,15 +921,15 @@ export default function App() {
             <div
               role="group"
               aria-label={lang === 'en' ? 'Language' : 'Idioma'}
-              className="inline-flex p-0.5 rounded-lg bg-[#EAECE7] dark:bg-[#1E261C] border border-[#E2E5DF] dark:border-[#2E3A2B] text-[11px] font-semibold"
+              className="inline-flex p-0.5 rounded-lg bg-[#E8E0D1] dark:bg-[#1E261C] border border-[#DFD6C5] dark:border-[#2E3A2B] text-[11px] font-semibold"
             >
               <button
                 type="button"
                 onClick={() => setLang('pt')}
                 className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   lang === 'pt'
-                    ? 'bg-white dark:bg-[#2F402B] text-[#161B15] dark:text-[#EAF0E7] shadow-xs'
-                    : 'text-[#5A6357] dark:text-[#9BA896]'
+                    ? 'bg-[#FAF6EE] dark:bg-[#2F402B] text-[#1F211B] dark:text-[#EAF0E7] shadow-xs'
+                    : 'text-[#625F53] dark:text-[#9BA896]'
                 }`}
               >
                 PT
@@ -642,8 +939,8 @@ export default function App() {
                 onClick={() => setLang('en')}
                 className={`px-2 py-1 rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   lang === 'en'
-                    ? 'bg-white dark:bg-[#2F402B] text-[#161B15] dark:text-[#EAF0E7] shadow-xs'
-                    : 'text-[#5A6357] dark:text-[#9BA896]'
+                    ? 'bg-[#FAF6EE] dark:bg-[#2F402B] text-[#1F211B] dark:text-[#EAF0E7] shadow-xs'
+                    : 'text-[#625F53] dark:text-[#9BA896]'
                 }`}
               >
                 EN
@@ -656,7 +953,7 @@ export default function App() {
               onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
               title={isDark ? t.lightMode : t.darkMode}
               aria-label={isDark ? t.lightMode : t.darkMode}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-[#F6F7F5] dark:bg-[#1E261C] border border-[#E2E5DF] dark:border-[#2E3A2B] text-[#5A6357] dark:text-[#CFE4C8] hover:text-[#161B15] dark:hover:text-white cursor-pointer"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-lg bg-[#EFE9DC] dark:bg-[#1E261C] border border-[#DFD6C5] dark:border-[#2E3A2B] text-[#625F53] dark:text-[#CFE4C8] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
             >
               {isDark ? (
                 <Sun className="h-4 w-4" />
@@ -669,7 +966,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7] cursor-pointer whitespace-nowrap pl-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] cursor-pointer whitespace-nowrap pl-1"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.signOut}</span>
@@ -680,6 +977,39 @@ export default function App() {
 
         {/* Conteúdo */}
         <main className="flex-1 w-full max-w-[1220px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+          {(activeView === 'resumo' || activeView === 'lancamentos') && (
+            <div
+              className="mb-5 flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label={lang === 'en' ? 'Quick actions' : 'Ações rápidas'}
+            >
+              <button
+                type="button"
+                onClick={() => openNewTransaction({ type: 'expense' })}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] hover:border-[#B91C1C]/50 dark:hover:border-[#F87171]/50 text-xs font-medium text-[#B91C1C] dark:text-[#F87171] transition-colors cursor-pointer"
+              >
+                <ArrowDownLeft className="h-3.5 w-3.5" />
+                {t.quickActions.expense}
+              </button>
+              <button
+                type="button"
+                onClick={() => openNewTransaction({ type: 'income' })}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] hover:border-[#2E6F40]/50 dark:hover:border-[#6EE792]/50 text-xs font-medium text-[#2E6F40] dark:text-[#6EE792] transition-colors cursor-pointer"
+              >
+                <ArrowUpRight className="h-3.5 w-3.5" />
+                {t.quickActions.income}
+              </button>
+              <button
+                type="button"
+                onClick={() => openNewTransaction({ type: 'transfer' })}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] hover:border-[#3F5A36]/60 dark:hover:border-[#86C976]/60 text-xs font-medium text-[#3F5A36] dark:text-[#86C976] transition-colors cursor-pointer"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                {t.quickActions.transfer}
+              </button>
+            </div>
+          )}
+
           {loadError && (
             <div
               role="alert"
@@ -702,13 +1032,13 @@ export default function App() {
                 {[0, 1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-28 bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl animate-pulse"
+                    className="h-28 bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl animate-pulse"
                   />
                 ))}
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                <div className="lg:col-span-5 h-72 bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl animate-pulse" />
-                <div className="lg:col-span-7 h-72 bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl animate-pulse" />
+                <div className="lg:col-span-5 h-72 bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl animate-pulse" />
+                <div className="lg:col-span-7 h-72 bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl animate-pulse" />
               </div>
             </div>
           ) : (
@@ -733,9 +1063,13 @@ export default function App() {
                   }}
                   anchorYear={anchorYear}
                   onChangeAnchorYear={setAnchorYear}
+                  expenseScope={expenseScope}
+                  onChangeExpenseScope={setExpenseScope}
                   summary={periodSummary}
                   cashFlowSeries={cashFlowSeries}
                   categoryExpenses={periodCategoryExpenses}
+                  paymentMethodExpenses={paymentMethodExpenses}
+                  accountSnapshots={accountSnapshots}
                   hasBenefitAccount={hasBenefitAccount}
                   onInspectCategory={(categoryId) => {
                     setFilters({
@@ -743,6 +1077,14 @@ export default function App() {
                       monthKey: granularity === 'year' ? 'ALL' : selectedMonth,
                       type: 'expense',
                       categoryId,
+                    });
+                    setActiveView('lancamentos');
+                  }}
+                  onInspectAccount={(accountId) => {
+                    setFilters({
+                      ...EMPTY_FILTERS,
+                      monthKey: granularity === 'year' ? 'ALL' : selectedMonth,
+                      accountId,
                     });
                     setActiveView('lancamentos');
                   }}
@@ -791,6 +1133,8 @@ export default function App() {
                       type: 'savings_goal',
                     })
                   }
+                  onUpdateCaixinha={handleUpdateCaixinha}
+                  onDeleteCaixinha={handleDeleteCaixinha}
                   onDeposit={(goalId) =>
                     openNewTransaction({
                       type: 'transfer',
@@ -808,9 +1152,30 @@ export default function App() {
                 />
               )}
 
-              {activeView === 'mais' && (
+              {activeView === 'desejos' && (
+                <WishlistView
+                  lang={lang}
+                  items={wishlistItems}
+                  accounts={accounts}
+                  categories={categories}
+                  mainBalanceCents={periodSummary.realizedCashBalanceCents}
+                  isLocalFallback={wishlistLocalFallback}
+                  isDemo={isDemo}
+                  onCreate={handleCreateWishlist}
+                  onUpdate={handleUpdateWishlist}
+                  onDelete={handleDeleteWishlist}
+                  onConfirmBought={handleConfirmWishlistBought}
+                />
+              )}
+
+              {(activeView === 'contas' ||
+                activeView === 'categorias' ||
+                activeView === 'recorrencias' ||
+                activeView === 'backup' ||
+                activeView === 'conta') && (
                 <MaisView
                   lang={lang}
+                  section={activeView}
                   accounts={accounts}
                   categories={categories}
                   recurrenceRules={recurrenceRules}
@@ -821,6 +1186,7 @@ export default function App() {
                   onCreateAccount={handleCreateAccount}
                   onArchiveAccount={handleArchiveAccount}
                   onCreateCategory={handleCreateCategory}
+                  onUpdateCategory={handleUpdateCategory}
                   onArchiveCategory={handleArchiveCategory}
                   onToggleRecurrence={handleToggleRecurrence}
                   onDeleteRecurrence={handleDeleteRecurrence}
@@ -838,26 +1204,11 @@ export default function App() {
       {/* Bonequinho interativo: Darth Vader com sabre verde + Easter egg Mustafar */}
       <DarthVaderMascot lang={lang} mood={vaderMood} />
 
-      {/* Botão flutuante sempre alcançável: + Nova Transação */}
-      <button
-        type="button"
-        onClick={() =>
-          openNewTransaction({
-            type: 'expense',
-          })
-        }
-        aria-label={t.newTransaction}
-        className="fixed right-4 bottom-20 lg:right-8 lg:bottom-8 z-40 inline-flex items-center gap-2 h-12 px-4 sm:px-5 rounded-full bg-[#3F5A36] hover:bg-[#31472A] text-white text-sm font-medium shadow-lg transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
-      >
-        <Plus className="h-5 w-5" />
-        <span>{t.newTransaction}</span>
-      </button>
-
       {/* Toast com Desfazer */}
       {toast && (
         <div
           role="status"
-          className="fixed left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bottom-36 lg:bottom-8 z-50 bg-[#161B15] dark:bg-[#2A3926] border border-transparent dark:border-[#496342] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-4 sm:min-w-[280px]"
+          className="fixed left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 bottom-20 lg:bottom-8 z-50 bg-[#1F211B] dark:bg-[#2A3926] border border-transparent dark:border-[#496342] text-[#FAF6EE] text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center justify-between gap-4 sm:min-w-[280px]"
         >
           <span>{toast.message}</span>
           {toast.undoItems && (

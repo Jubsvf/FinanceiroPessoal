@@ -310,3 +310,55 @@ create policy "transactions_update_own" on public.transactions
 drop policy if exists "transactions_delete_own" on public.transactions;
 create policy "transactions_delete_own" on public.transactions
   for delete using (user_id = auth.uid());
+
+-- -----------------------------------------------------------------------------
+-- 5. Atualização aditiva: Prazo em Caixinhas (target_date)
+-- -----------------------------------------------------------------------------
+alter table public.accounts
+  add column if not exists target_date date;
+
+-- -----------------------------------------------------------------------------
+-- 6. Lista de Desejos (wishlist_items)
+-- -----------------------------------------------------------------------------
+create table if not exists public.wishlist_items (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  name text not null check (char_length(trim(name)) between 1 and 140),
+  url text,
+  price_cents bigint not null check (price_cents > 0),
+  saved_date date not null default current_date,
+  status text not null default 'saved' check (status in ('saved', 'bought', 'gave_up')),
+  notes text,
+  linked_transaction_id uuid references public.transactions(id) on delete set null,
+  resolved_at timestamptz,
+  created_at timestamptz not null default timezone('utc', now()),
+  updated_at timestamptz not null default timezone('utc', now())
+);
+
+create index if not exists idx_wishlist_items_user_status
+  on public.wishlist_items (user_id, status, saved_date desc);
+
+drop trigger if exists trg_wishlist_items_updated_at on public.wishlist_items;
+create trigger trg_wishlist_items_updated_at
+  before update on public.wishlist_items
+  for each row execute function public.handle_updated_at();
+
+alter table public.wishlist_items enable row level security;
+
+drop policy if exists "wishlist_select_own" on public.wishlist_items;
+create policy "wishlist_select_own" on public.wishlist_items
+  for select using (user_id = auth.uid());
+
+drop policy if exists "wishlist_insert_own" on public.wishlist_items;
+create policy "wishlist_insert_own" on public.wishlist_items
+  for insert with check (user_id = auth.uid());
+
+drop policy if exists "wishlist_update_own" on public.wishlist_items;
+create policy "wishlist_update_own" on public.wishlist_items
+  for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists "wishlist_delete_own" on public.wishlist_items;
+create policy "wishlist_delete_own" on public.wishlist_items
+  for delete using (user_id = auth.uid());
+
+notify pgrst, 'reload schema';

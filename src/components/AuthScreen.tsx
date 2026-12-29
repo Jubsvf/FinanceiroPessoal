@@ -145,13 +145,20 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F6F7F5] dark:bg-[#0F140E] px-4 py-10">
-      <div className="w-full max-w-md bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-2xl p-7 sm:p-8">
+    <div className="min-h-screen flex items-center justify-center bg-[#F3EDE2] dark:bg-[#0F140E] px-4 py-10">
+      <div className="w-full max-w-md bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-2xl p-7 sm:p-8 shadow-xs">
         <div className="mb-7">
-          <p className="text-xl font-bold tracking-tight text-[#23331E] dark:text-[#DCE8D6]">
-            FinPlan
-          </p>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#161B15] dark:text-[#EAF0E7] mt-3">
+          <div className="inline-flex items-center gap-2.5">
+            <img
+              src="/finplan-icon.jpg"
+              alt="FinPlan"
+              className="h-9 w-9 rounded-xl object-cover border border-[#DFD6C5] dark:border-[#2E3A2B]"
+            />
+            <p className="text-xl font-bold tracking-tight text-[#23331E] dark:text-[#DCE8D6]">
+              FinPlan
+            </p>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#1F211B] dark:text-[#EAF0E7] mt-4">
             {mode === 'signin'
               ? isEn
                 ? 'Sign in to your account'
@@ -164,7 +171,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
                   ? 'Reset password'
                   : 'Recuperar senha'}
           </h1>
-          <p className="text-sm text-[#5A6357] dark:text-[#9BA896] mt-1.5">
+          <p className="text-sm text-[#625F53] dark:text-[#9BA896] mt-1.5">
             {mode === 'signin'
               ? isEn
                 ? 'Your transactions stay isolated and password-protected.'
@@ -183,7 +190,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
           <div className="space-y-1.5">
             <label
               htmlFor="auth-email"
-              className="block text-xs font-medium text-[#161B15] dark:text-[#EAF0E7]"
+              className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
             >
               {isEn ? 'Email' : 'E-mail'}
             </label>
@@ -195,7 +202,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={isEn ? 'you@example.com' : 'voce@exemplo.com'}
-              className="w-full h-11 px-3.5 text-sm bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl text-[#161B15] dark:text-[#EAF0E7] placeholder:text-[#8A9386] dark:placeholder:text-[#6B7767] focus:bg-white dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none"
+              className="w-full h-11 px-3.5 text-sm bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl text-[#1F211B] dark:text-[#EAF0E7] placeholder:text-[#867F70] dark:placeholder:text-[#6B7767] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none"
             />
           </div>
 
@@ -203,7 +210,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
             <div className="space-y-1.5">
               <label
                 htmlFor="auth-password"
-                className="block text-xs font-medium text-[#161B15] dark:text-[#EAF0E7]"
+                className="block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]"
               >
                 {isEn ? 'Password' : 'Senha'}
               </label>
@@ -218,7 +225,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={isEn ? 'At least 6 characters' : 'Mínimo de 6 caracteres'}
-                className="w-full h-11 px-3.5 text-sm bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl text-[#161B15] dark:text-[#EAF0E7] placeholder:text-[#8A9386] dark:placeholder:text-[#6B7767] focus:bg-white dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none"
+                className="w-full h-11 px-3.5 text-sm bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl text-[#1F211B] dark:text-[#EAF0E7] placeholder:text-[#867F70] dark:placeholder:text-[#6B7767] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none"
               />
             </div>
           )}
@@ -251,7 +258,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
           {successMsg && (
             <div
               role="status"
-              className="rounded-xl bg-[#EEF2EC] dark:bg-[#22301E] border border-[#C8D4C2] dark:border-[#3A4D35] px-3.5 py-2.5 text-xs text-[#23331E] dark:text-[#D5E6CE] space-y-2"
+              className="rounded-xl bg-[#E8EDE2] dark:bg-[#22301E] border border-[#C3CEB8] dark:border-[#3A4D35] px-3.5 py-2.5 text-xs text-[#23331E] dark:text-[#D5E6CE] space-y-2"
             >
               <p>{successMsg}</p>
               {needsEmailConfirm && (
@@ -296,7 +303,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-[#E2E5DF] dark:border-[#2A3528] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="mt-6 pt-5 border-t border-[#DFD6C5] dark:border-[#2A3528] flex flex-wrap items-center justify-between gap-2 text-xs">
           {mode === 'signin' && (
             <>
               <button
@@ -317,7 +324,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className="text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7] cursor-pointer"
+                className="text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] cursor-pointer"
               >
                 {isEn ? 'Forgot password' : 'Esqueci minha senha'}
               </button>
@@ -338,7 +345,7 @@ export function AuthScreen({ lang = 'pt' }: AuthScreenProps) {
           )}
         </div>
 
-        <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-[#5A6357] dark:text-[#9BA896]">
+        <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-[#625F53] dark:text-[#9BA896]">
           <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
           {isEn
             ? 'Protected by Supabase Auth with per-account isolation'

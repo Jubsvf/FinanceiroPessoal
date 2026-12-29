@@ -572,9 +572,9 @@ export function DarthVaderMascot({ lang, mood }: DarthVaderMascotProps) {
 
   return (
     <>
-      <div className="fixed left-3 bottom-20 lg:left-5 lg:bottom-5 z-30 flex flex-col items-start gap-2 pointer-events-none">
+      <div className="fixed right-3 bottom-20 lg:right-6 lg:bottom-6 z-30 flex flex-col items-end gap-2 pointer-events-none">
         {bubbleOpen && (
-          <div className="pointer-events-auto max-w-[240px] rounded-2xl rounded-bl-sm bg-white dark:bg-[#1B231A] border border-[#E2E5DF] dark:border-[#344332] shadow-lg px-3.5 py-2.5 text-xs text-[#161B15] dark:text-[#EAF0E7] space-y-2">
+          <div className="pointer-events-auto max-w-[240px] rounded-2xl rounded-br-sm bg-[#FAF6EE] dark:bg-[#1B231A] border border-[#DFD6C5] dark:border-[#344332] shadow-lg px-3.5 py-2.5 text-xs text-[#1F211B] dark:text-[#EAF0E7] space-y-2">
             <div className="flex items-start justify-between gap-2">
               <p className="font-semibold text-[#3F5A36] dark:text-[#86C976]">
                 {t.name}
@@ -583,12 +583,12 @@ export function DarthVaderMascot({ lang, mood }: DarthVaderMascotProps) {
                 type="button"
                 onClick={() => setBubbleOpen(false)}
                 aria-label={t.close}
-                className="text-[#7C8579] hover:text-[#161B15] dark:hover:text-white cursor-pointer"
+                className="text-[#7A7566] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
-            <p className="leading-relaxed text-[11px] text-[#374035] dark:text-[#CDD8C8]">
+            <p className="leading-relaxed text-[11px] text-[#454137] dark:text-[#CDD8C8]">
               {tipText}
             </p>
             <button

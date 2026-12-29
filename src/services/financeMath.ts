@@ -2,6 +2,7 @@ import {
   Account,
   Category,
   MonthlySummary,
+  PaymentMethod,
   Transaction,
 } from '../types/finance';
 import {
@@ -10,7 +11,32 @@ import {
   formatCompetenceShortLocalized,
   getWeekBoundsISO,
 } from '../utils/dates';
-import type { Language, PeriodGranularity } from '../i18n/translations';
+import {
+  PAYMENT_METHOD_LABELS_I18N,
+  type Language,
+  type PeriodGranularity,
+} from '../i18n/translations';
+
+export type ExpenseScope = 'all' | 'main' | 'benefit';
+
+function matchesExpenseScope(
+  accountType: Account['type'] | undefined,
+  scope: ExpenseScope
+): boolean {
+  if (scope === 'all') return true;
+  if (scope === 'benefit') return accountType === 'benefit';
+  return accountType !== 'benefit';
+}
+
+const PAYMENT_METHOD_COLORS: Record<PaymentMethod, string> = {
+  pix: '#2E6F40',
+  credit: '#6B4E71',
+  debit: '#0F766E',
+  benefit: '#4F6272',
+  cash: '#8C6D46',
+  transfer: '#3F5A36',
+  other: '#64748B',
+};
 
 export interface AccountBalanceInfo {
   accountId: string;
@@ -182,21 +208,28 @@ export interface CashFlowSeriesPoint {
   label: string;
   receitas: number; // reais apenas para eixo do Recharts
   despesas: number;
+  saldo: number;
+  saldoAcumulado: number;
   receitasCents: number;
   despesasCents: number;
+  saldoCents: number;
+  saldoAcumuladoCents: number;
 }
 
 /**
- * Fluxo dos últimos N meses em dinheiro (exclui vale-alimentação e transferências).
+ * Fluxo dos últimos N meses (exclui transferências).
+ * Aceita escopo: 'all' (tudo), 'main' (sem vale) ou 'benefit' (só vale).
  */
 export function calculateCashFlowSeries(
   anchorMonthKey: string,
   monthsCount: number,
   accounts: Account[],
-  transactions: Transaction[]
+  transactions: Transaction[],
+  scope: ExpenseScope = 'all'
 ): CashFlowSeriesPoint[] {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
   const points: CashFlowSeriesPoint[] = [];
+  let runningCents = 0;
 
   for (let offset = -(monthsCount - 1); offset <= 0; offset += 1) {
     const monthKey = addMonthsToCompetence(anchorMonthKey, offset);
@@ -207,18 +240,25 @@ export function calculateCashFlowSeries(
       if (tx.competence_month !== monthKey) continue;
       if (tx.type === 'transfer') continue;
       const acc = accountById.get(tx.account_id);
-      if (acc?.type === 'benefit') continue;
+      if (!matchesExpenseScope(acc?.type, scope)) continue;
       if (tx.type === 'income') inc += tx.amount_cents;
       else if (tx.type === 'expense') exp += tx.amount_cents;
     }
+
+    const saldoCents = inc - exp;
+    runningCents += saldoCents;
 
     points.push({
       monthKey,
       label: formatCompetenceShort(monthKey),
       receitasCents: inc,
       despesasCents: exp,
+      saldoCents,
+      saldoAcumuladoCents: runningCents,
       receitas: inc / 100,
       despesas: exp / 100,
+      saldo: saldoCents / 100,
+      saldoAcumulado: runningCents / 100,
     });
   }
 
@@ -421,7 +461,8 @@ export function calculatePeriodCategoryExpenses(
   categories: Category[],
   accounts: Account[],
   transactions: Transaction[],
-  includeBenefit = false
+  scope: ExpenseScope = 'all',
+  uncategorizedLabel = 'Sem categoria'
 ): CategoryExpenseSlice[] {
   const catMap = new Map(categories.map((c) => [c.id, c]));
   const accMap = new Map(accounts.map((a) => [a.id, a]));
@@ -445,12 +486,12 @@ export function calculatePeriodCategoryExpenses(
     }
     if (tx.type !== 'expense') continue;
     const acc = accMap.get(tx.account_id);
-    if (!includeBenefit && acc?.type === 'benefit') continue;
+    if (!matchesExpenseScope(acc?.type, scope)) continue;
 
     const cat = tx.category_id ? catMap.get(tx.category_id) : undefined;
     const key = cat?.id ?? 'uncategorized';
     const current = bucket.get(key) ?? {
-      name: cat?.name ?? 'Sem categoria',
+      name: cat?.name ?? uncategorizedLabel,
       color: cat?.color ?? '#64748B',
       totalCents: 0,
       count: 0,
@@ -473,14 +514,115 @@ export function calculatePeriodCategoryExpenses(
     .sort((a, b) => b.totalCents - a.totalCents);
 }
 
+export interface PaymentMethodExpenseSlice {
+  method: PaymentMethod;
+  name: string;
+  color: string;
+  totalCents: number;
+  percentage: number;
+  count: number;
+}
+
+/**
+ * Despesas agrupadas por forma de pagamento (Pix, Crédito, Débito, Vale, Dinheiro físico, Outro).
+ */
+export function calculatePeriodPaymentMethodExpenses(
+  granularity: PeriodGranularity,
+  anchorDateISO: string,
+  anchorMonthKey: string,
+  anchorYear: number,
+  accounts: Account[],
+  transactions: Transaction[],
+  scope: ExpenseScope = 'all',
+  lang: Language = 'pt'
+): PaymentMethodExpenseSlice[] {
+  const accMap = new Map(accounts.map((a) => [a.id, a]));
+  const bucket = new Map<PaymentMethod, { totalCents: number; count: number }>();
+  let grandTotal = 0;
+
+  for (const tx of transactions) {
+    if (
+      !transactionMatchesPeriod(
+        tx,
+        granularity,
+        anchorDateISO,
+        anchorMonthKey,
+        anchorYear
+      )
+    ) {
+      continue;
+    }
+    if (tx.type !== 'expense') continue;
+    const acc = accMap.get(tx.account_id);
+    if (!matchesExpenseScope(acc?.type, scope)) continue;
+
+    const method: PaymentMethod = tx.payment_method || 'other';
+    const current = bucket.get(method) ?? { totalCents: 0, count: 0 };
+    current.totalCents += tx.amount_cents;
+    current.count += 1;
+    bucket.set(method, current);
+    grandTotal += tx.amount_cents;
+  }
+
+  const labels = PAYMENT_METHOD_LABELS_I18N[lang];
+  return Array.from(bucket.entries())
+    .map(([method, data]) => ({
+      method,
+      name: labels[method] ?? method,
+      color: PAYMENT_METHOD_COLORS[method] ?? '#64748B',
+      totalCents: data.totalCents,
+      percentage: grandTotal > 0 ? (data.totalCents / grandTotal) * 100 : 0,
+      count: data.count,
+    }))
+    .sort((a, b) => b.totalCents - a.totalCents);
+}
+
+export interface AccountSnapshotSlice {
+  accountId: string;
+  name: string;
+  type: Account['type'];
+  color: string;
+  realized: number;
+  projected: number;
+  realizedCents: number;
+  projectedCents: number;
+}
+
+export function calculateAccountSnapshotSlices(
+  accounts: Account[],
+  balances: Map<string, AccountBalanceInfo>,
+  scope: ExpenseScope = 'all'
+): AccountSnapshotSlice[] {
+  return accounts
+    .filter((a) => !a.archived_at && matchesExpenseScope(a.type, scope))
+    .map((a) => {
+      const info = balances.get(a.id);
+      const realizedCents = info?.realizedBalanceCents ?? a.initial_balance_cents;
+      const projectedCents = info?.projectedBalanceCents ?? a.initial_balance_cents;
+      return {
+        accountId: a.id,
+        name: a.name,
+        type: a.type,
+        color: a.color || '#3F5A36',
+        realized: realizedCents / 100,
+        projected: projectedCents / 100,
+        realizedCents,
+        projectedCents,
+      };
+    })
+    .sort((a, b) => Math.abs(b.realizedCents) - Math.abs(a.realizedCents));
+}
+
 export function calculateYearMonthlyFlow(
   year: number,
   accounts: Account[],
   transactions: Transaction[],
-  lang: Language
+  lang: Language,
+  scope: ExpenseScope = 'all'
 ): CashFlowSeriesPoint[] {
   const accountById = new Map(accounts.map((a) => [a.id, a]));
   const points: CashFlowSeriesPoint[] = [];
+  let runningCents = 0;
 
   for (let m = 1; m <= 12; m += 1) {
     const monthKey = `${year}-${String(m).padStart(2, '0')}`;
@@ -491,21 +633,29 @@ export function calculateYearMonthlyFlow(
       if (tx.competence_month !== monthKey) continue;
       if (tx.type === 'transfer') continue;
       const acc = accountById.get(tx.account_id);
-      if (acc?.type === 'benefit') continue;
+      if (!matchesExpenseScope(acc?.type, scope)) continue;
       if (tx.type === 'income') inc += tx.amount_cents;
       else if (tx.type === 'expense') exp += tx.amount_cents;
     }
+
+    const saldoCents = inc - exp;
+    runningCents += saldoCents;
 
     points.push({
       monthKey,
       label: formatCompetenceShortLocalized(monthKey, lang).split('/')[0],
       receitasCents: inc,
       despesasCents: exp,
+      saldoCents,
+      saldoAcumuladoCents: runningCents,
       receitas: inc / 100,
       despesas: exp / 100,
+      saldo: saldoCents / 100,
+      saldoAcumulado: runningCents / 100,
     });
   }
 
   return points;
 }
+
 

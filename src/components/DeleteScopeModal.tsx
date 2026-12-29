@@ -39,11 +39,11 @@ export function DeleteScopeModal({
         aria-hidden="true"
       />
 
-      <div className="relative z-10 w-full max-w-md bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-2xl shadow-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#E2E5DF] dark:border-[#2A3528] flex items-center justify-between gap-3">
+      <div className="relative z-10 w-full max-w-md bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-2xl shadow-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#DFD6C5] dark:border-[#2A3528] flex items-center justify-between gap-3">
           <h2
             id="delete-modal-title"
-            className="text-base font-semibold text-[#161B15] dark:text-[#EAF0E7]"
+            className="text-base font-semibold text-[#1F211B] dark:text-[#EAF0E7]"
           >
             {isEn ? 'Confirm deletion' : 'Confirmar exclusão'}
           </h2>
@@ -51,23 +51,23 @@ export function DeleteScopeModal({
             type="button"
             onClick={onCancel}
             aria-label={isEn ? 'Close' : 'Fechar'}
-            className="p-1 text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-white rounded-lg cursor-pointer"
+            className="p-1 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="px-5 py-4 space-y-4 text-sm">
-          <p className="text-[#5A6357] dark:text-[#9BA896]">
+          <p className="text-[#625F53] dark:text-[#9BA896]">
             {isEn ? 'Delete ' : 'Deseja excluir '}
-            <span className="font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+            <span className="font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
               {transaction.description}
             </span>{' '}
             ({formatCentsBRL(transaction.amount_cents)})?
           </p>
 
           {isSeries && (
-            <div className="bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl p-3.5 space-y-2.5 text-xs text-[#161B15] dark:text-[#EAF0E7]">
+            <div className="bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl p-3.5 space-y-2.5 text-xs text-[#1F211B] dark:text-[#EAF0E7]">
               <p className="font-medium">
                 {isInstallment
                   ? isEn
@@ -107,18 +107,18 @@ export function DeleteScopeModal({
             </div>
           )}
 
-          <p className="text-[11px] text-[#5A6357] dark:text-[#9BA896]">
+          <p className="text-[11px] text-[#625F53] dark:text-[#9BA896]">
             {isEn
               ? 'You will have a few seconds to undo right after confirming.'
               : 'Você terá alguns segundos para desfazer logo após confirmar.'}
           </p>
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[#E2E5DF] dark:border-[#2A3528] bg-[#F9FAF8] dark:bg-[#131912] flex items-center justify-end gap-2.5">
+        <div className="px-5 py-3.5 border-t border-[#DFD6C5] dark:border-[#2A3528] bg-[#F3EDE2] dark:bg-[#131912] flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onCancel}
-            className="h-9 px-4 text-xs font-medium text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-white rounded-lg cursor-pointer"
+            className="h-9 px-4 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
           >
             {isEn ? 'Cancel' : 'Cancelar'}
           </button>

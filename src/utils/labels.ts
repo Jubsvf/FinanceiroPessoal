@@ -61,6 +61,13 @@ export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> =
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> =
   PAYMENT_METHOD_LABELS_I18N.pt;
 
+export interface ColorPalettePreset {
+  id: string;
+  labelPt: string;
+  labelEn: string;
+  colors: string[];
+}
+
 export const MOSS_PALETTE_OPTIONS = [
   '#3F5A36', // Verde-musgo
   '#2E6F40', // Verde-folha
@@ -70,6 +77,75 @@ export const MOSS_PALETTE_OPTIONS = [
   '#6B4E71', // Ameixa fechada
   '#374151', // Grafite
   '#0F766E', // Petróleo suave
+];
+
+export const COLOR_PALETTES: ColorPalettePreset[] = [
+  {
+    id: 'moss',
+    labelPt: 'Musgo & Creme',
+    labelEn: 'Moss & Cream',
+    colors: MOSS_PALETTE_OPTIONS,
+  },
+  {
+    id: 'earth',
+    labelPt: 'Terracota & Areia',
+    labelEn: 'Earth & Sand',
+    colors: [
+      '#9A3412',
+      '#B45309',
+      '#C28B5B',
+      '#8C6D46',
+      '#785A4E',
+      '#5C463B',
+      '#A16207',
+      '#6B5E4B',
+    ],
+  },
+  {
+    id: 'ocean',
+    labelPt: 'Oceano & Névoa',
+    labelEn: 'Ocean & Mist',
+    colors: [
+      '#0F766E',
+      '#0E7490',
+      '#1D4ED8',
+      '#2563EB',
+      '#4F6272',
+      '#475569',
+      '#334155',
+      '#0D9488',
+    ],
+  },
+  {
+    id: 'berry',
+    labelPt: 'Ameixa & Rosa',
+    labelEn: 'Plum & Rose',
+    colors: [
+      '#6B4E71',
+      '#7E22CE',
+      '#9D174D',
+      '#BE123C',
+      '#B91C1C',
+      '#C2410C',
+      '#A21CAF',
+      '#881337',
+    ],
+  },
+  {
+    id: 'garden',
+    labelPt: 'Botânico Vivo',
+    labelEn: 'Bright Garden',
+    colors: [
+      '#15803D',
+      '#16A34A',
+      '#4D7C0F',
+      '#65A30D',
+      '#059669',
+      '#0284C7',
+      '#D97706',
+      '#DC2626',
+    ],
+  },
 ];
 
 export function formatPercentage(value: number, digits = 1): string {

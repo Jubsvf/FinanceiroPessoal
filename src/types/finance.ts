@@ -20,7 +20,16 @@ export type PaymentMethod =
   | 'transfer'
   | 'other';
 
-export type AppView = 'resumo' | 'lancamentos' | 'caixinhas' | 'mais';
+export type AppView =
+  | 'resumo'
+  | 'lancamentos'
+  | 'caixinhas'
+  | 'desejos'
+  | 'contas'
+  | 'categorias'
+  | 'recorrencias'
+  | 'backup'
+  | 'conta';
 
 export type MoreSection =
   | 'contas'
@@ -38,10 +47,36 @@ export interface Account {
   type: AccountType;
   initial_balance_cents: number;
   goal_amount_cents: number | null;
+  target_date?: string | null;
   color: string;
   archived_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type WishlistStatus = 'saved' | 'bought' | 'gave_up';
+
+export interface WishlistItem {
+  id: string;
+  user_id?: string;
+  name: string;
+  url: string | null;
+  price_cents: number;
+  saved_date: string; // YYYY-MM-DD
+  status: WishlistStatus;
+  notes: string | null;
+  linked_transaction_id: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WishlistDraft {
+  name: string;
+  url: string | null;
+  price_cents: number;
+  saved_date: string;
+  notes: string | null;
 }
 
 export interface Category {

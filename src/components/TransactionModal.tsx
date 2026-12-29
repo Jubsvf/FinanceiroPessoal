@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   ACCOUNT_TYPE_LABELS_I18N,
@@ -59,6 +59,56 @@ interface TransactionModalProps {
 
 type RepeatMode = 'none' | 'installment' | 'recurrence';
 
+const TX_DRAFT_STORAGE_KEY = 'finplan_tx_draft_v1';
+
+interface SavedTransactionDraft {
+  type: TransactionType;
+  description: string;
+  amountInput: string;
+  transactionDate: string;
+  competenceMonth: string;
+  dueDate: string;
+  status: TransactionStatus;
+  categoryId: string;
+  accountId: string;
+  destinationAccountId: string;
+  paymentMethod: PaymentMethod;
+  notes: string;
+  repeatMode: RepeatMode;
+  installmentCount: number;
+  recMaxOccurrences: number;
+  recEndDate: string;
+  recCompetenceOffset: number;
+}
+
+function readSavedDraft(): SavedTransactionDraft | null {
+  try {
+    const raw = window.localStorage.getItem(TX_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<SavedTransactionDraft>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed as SavedTransactionDraft;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedDraft(draft: SavedTransactionDraft): void {
+  try {
+    window.localStorage.setItem(TX_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearSavedDraft(): void {
+  try {
+    window.localStorage.removeItem(TX_DRAFT_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function TransactionModal({
   lang,
   open,
@@ -110,6 +160,8 @@ export function TransactionModal({
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const initializedKeyRef = useRef<string | null>(null);
 
   const compatibleCategories = useMemo(() => {
     if (type === 'transfer') return [];
@@ -117,13 +169,30 @@ export function TransactionModal({
     return categories.filter((c) => !c.archived_at && c.kind === targetKind);
   }, [categories, type]);
 
+  // Inicializa o formulário apenas quando o modal abre ou troca de registro em edição.
+  // Re-renders/refreshes de accounts/categories (ex.: ao voltar para a aba) NUNCA apagam o preenchimento.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedKeyRef.current = null;
+      setDraftRestored(false);
+      return;
+    }
+
+    const sessionKey = editingTransaction
+      ? `edit:${editingTransaction.id}`
+      : `new:${defaultType}:${defaultAccountId ?? ''}:${defaultDestinationAccountId ?? ''}`;
+
+    if (initializedKeyRef.current === sessionKey) {
+      return;
+    }
+    initializedKeyRef.current = sessionKey;
+
     setErrorMsg(null);
     setEditScope('single');
     setOverwritePaidFuture(false);
 
     if (editingTransaction) {
+      setDraftRestored(false);
       setType(editingTransaction.type);
       setDescription(editingTransaction.description);
       setAmountInput(centsToInputString(editingTransaction.amount_cents));
@@ -144,6 +213,52 @@ export function TransactionModal({
       activeAccounts.find((a) => a.type === 'checking')?.id ??
       activeAccounts[0]?.id ??
       '';
+
+    const saved = readSavedDraft();
+    const hasMeaningfulDraft = Boolean(
+      saved &&
+        (saved.description?.trim() ||
+          saved.amountInput?.trim() ||
+          saved.notes?.trim())
+    );
+
+    if (hasMeaningfulDraft && saved && !defaultAccountId && !defaultDestinationAccountId) {
+      setType(saved.type ?? defaultType);
+      setDescription(saved.description ?? '');
+      setAmountInput(saved.amountInput ?? '');
+      setTransactionDate(
+        isValidISODate(saved.transactionDate) ? saved.transactionDate : todayISO()
+      );
+      setCompetenceMonth(
+        isValidCompetenceMonth(saved.competenceMonth)
+          ? saved.competenceMonth
+          : (defaultCompetenceMonth ?? currentCompetenceMonth())
+      );
+      setDueDate(saved.dueDate ?? '');
+      setStatus(saved.status === 'pending' ? 'pending' : 'paid');
+      setCategoryId(saved.categoryId ?? '');
+      setAccountId(
+        activeAccounts.some((a) => a.id === saved.accountId)
+          ? saved.accountId
+          : firstChecking
+      );
+      setDestinationAccountId(
+        activeAccounts.some((a) => a.id === saved.destinationAccountId)
+          ? saved.destinationAccountId
+          : (activeAccounts.find((a) => a.id !== firstChecking)?.id ?? '')
+      );
+      setPaymentMethod(saved.paymentMethod ?? 'pix');
+      setNotes(saved.notes ?? '');
+      setRepeatMode(saved.repeatMode ?? 'none');
+      setInstallmentCount(saved.installmentCount || 3);
+      setRecMaxOccurrences(saved.recMaxOccurrences || 12);
+      setRecEndDate(saved.recEndDate ?? '');
+      setRecCompetenceOffset(saved.recCompetenceOffset ?? 0);
+      setDraftRestored(true);
+      return;
+    }
+
+    setDraftRestored(false);
     const nextType = defaultType;
     setType(nextType);
     setDescription('');
@@ -183,6 +298,98 @@ export function TransactionModal({
     activeAccounts,
     categories,
   ]);
+
+  // Se as contas/categorias carregarem depois que o modal já abriu sem seleção, preenche apenas campos vazios.
+  useEffect(() => {
+    if (!open || editingTransaction) return;
+    if (!accountId && activeAccounts.length > 0) {
+      const firstChecking =
+        activeAccounts.find((a) => a.type === 'checking')?.id ??
+        activeAccounts[0]?.id ??
+        '';
+      setAccountId(defaultAccountId ?? firstChecking);
+    }
+    if (
+      type === 'transfer' &&
+      !destinationAccountId &&
+      activeAccounts.length > 1
+    ) {
+      const other = activeAccounts.find((a) => a.id !== accountId);
+      if (other) setDestinationAccountId(other.id);
+    }
+  }, [open, editingTransaction, accountId, destinationAccountId, type, activeAccounts, defaultAccountId]);
+
+  // Salva rascunho automaticamente enquanto o modal de nova transação está aberto
+  useEffect(() => {
+    if (!open || editingTransaction) return;
+    const hasContent =
+      description.trim().length > 0 ||
+      amountInput.trim().length > 0 ||
+      notes.trim().length > 0;
+    if (!hasContent) return;
+
+    writeSavedDraft({
+      type,
+      description,
+      amountInput,
+      transactionDate,
+      competenceMonth,
+      dueDate,
+      status,
+      categoryId,
+      accountId,
+      destinationAccountId,
+      paymentMethod,
+      notes,
+      repeatMode,
+      installmentCount,
+      recMaxOccurrences,
+      recEndDate,
+      recCompetenceOffset,
+    });
+  }, [
+    open,
+    editingTransaction,
+    type,
+    description,
+    amountInput,
+    transactionDate,
+    competenceMonth,
+    dueDate,
+    status,
+    categoryId,
+    accountId,
+    destinationAccountId,
+    paymentMethod,
+    notes,
+    repeatMode,
+    installmentCount,
+    recMaxOccurrences,
+    recEndDate,
+    recCompetenceOffset,
+  ]);
+
+  const handleClearDraft = () => {
+    clearSavedDraft();
+    setDraftRestored(false);
+    setDescription('');
+    setAmountInput('');
+    setNotes('');
+    setDueDate('');
+    setRepeatMode('none');
+    setErrorMsg(null);
+    const tDate = todayISO();
+    setTransactionDate(tDate);
+    setCompetenceMonth(defaultCompetenceMonth ?? tDate.slice(0, 7));
+    setStatus('paid');
+  };
+
+  const handleCancelAndClose = () => {
+    if (!editingTransaction) {
+      clearSavedDraft();
+    }
+    onClose();
+  };
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType);
@@ -412,6 +619,9 @@ export function TransactionModal({
               : undefined,
         });
       }
+      if (!editingTransaction) {
+        clearSavedDraft();
+      }
       onClose();
     } catch (err) {
       setErrorMsg(
@@ -430,8 +640,8 @@ export function TransactionModal({
 
   const nextMonthFromTx = addMonthsToCompetence(transactionDate.slice(0, 7), 1);
   const inputCls =
-    'w-full h-10 px-3 text-sm bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl text-[#161B15] dark:text-[#EAF0E7] placeholder:text-[#8A9386] dark:placeholder:text-[#6B7767] focus:bg-white dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none';
-  const labelCls = 'block text-xs font-medium text-[#161B15] dark:text-[#EAF0E7]';
+    'w-full h-10 px-3 text-sm bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl text-[#1F211B] dark:text-[#EAF0E7] placeholder:text-[#867F70] dark:placeholder:text-[#6B7767] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none';
+  const labelCls = 'block text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7]';
 
   return (
     <div
@@ -448,27 +658,43 @@ export function TransactionModal({
 
       <form
         onSubmit={handleSubmit}
-        className="relative z-10 w-full sm:max-w-lg max-h-[92vh] bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col overflow-hidden"
+        className="relative z-10 w-full sm:max-w-lg max-h-[92vh] bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-t-2xl sm:rounded-2xl shadow-xl flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E2E5DF] dark:border-[#2A3528] flex items-center justify-between gap-3">
-          <h2
-            id="tx-modal-title"
-            className="text-base font-semibold text-[#161B15] dark:text-[#EAF0E7]"
-          >
-            {editingTransaction
-              ? isEn
-                ? 'Edit transaction'
-                : 'Editar lançamento'
-              : isEn
-                ? 'New transaction'
-                : 'Nova transação'}
-          </h2>
+        <div className="px-5 py-4 border-b border-[#DFD6C5] dark:border-[#2A3528] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2
+              id="tx-modal-title"
+              className="text-base font-semibold text-[#1F211B] dark:text-[#EAF0E7]"
+            >
+              {editingTransaction
+                ? isEn
+                  ? 'Edit transaction'
+                  : 'Editar lançamento'
+                : isEn
+                  ? 'New transaction'
+                  : 'Nova transação'}
+            </h2>
+            {draftRestored && !editingTransaction && (
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-[11px] text-[#3F5A36] dark:text-[#86C976]">
+                  {isEn ? 'Draft restored' : 'Rascunho mantido'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearDraft}
+                  className="text-[11px] font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#B91C1C] underline cursor-pointer"
+                >
+                  {isEn ? 'Clear' : 'Limpar'}
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={isEn ? 'Close' : 'Fechar'}
-            className="p-1.5 text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-white rounded-lg cursor-pointer"
+            className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -486,7 +712,7 @@ export function TransactionModal({
 
           {/* Seletor de tipo */}
           <div
-            className="grid grid-cols-3 gap-1 p-1 bg-[#F2F4F0] dark:bg-[#111710] rounded-xl"
+            className="grid grid-cols-3 gap-1 p-1 bg-[#E8E0D1] dark:bg-[#111710] rounded-xl"
             role="group"
             aria-label={isEn ? 'Transaction type' : 'Tipo de transação'}
           >
@@ -507,11 +733,11 @@ export function TransactionModal({
                 className={`py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                   type === opt.value
                     ? opt.value === 'expense'
-                      ? 'bg-white dark:bg-[#2B1F1E] text-[#B91C1C] dark:text-[#F87171] shadow-xs'
+                      ? 'bg-[#FAF6EE] dark:bg-[#2B1F1E] text-[#B91C1C] dark:text-[#F87171] shadow-xs'
                       : opt.value === 'income'
-                        ? 'bg-white dark:bg-[#1E2E1D] text-[#2E6F40] dark:text-[#6EE792] shadow-xs'
-                        : 'bg-white dark:bg-[#22301E] text-[#3F5A36] dark:text-[#86C976] shadow-xs'
-                    : 'text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7]'
+                        ? 'bg-[#FAF6EE] dark:bg-[#1E2E1D] text-[#2E6F40] dark:text-[#6EE792] shadow-xs'
+                        : 'bg-[#FAF6EE] dark:bg-[#22301E] text-[#3F5A36] dark:text-[#86C976] shadow-xs'
+                    : 'text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7]'
                 }`}
               >
                 {opt.label}
@@ -520,7 +746,7 @@ export function TransactionModal({
           </div>
 
           {type === 'transfer' && (
-            <p className="text-xs text-[#5A6357] dark:text-[#B4C7AC] bg-[#EEF2EC] dark:bg-[#22301E] border border-[#C8D4C2] dark:border-[#3A4D35] rounded-xl px-3 py-2">
+            <p className="text-xs text-[#455640] dark:text-[#B4C7AC] bg-[#E8EDE2] dark:bg-[#22301E] border border-[#C3CEB8] dark:border-[#3A4D35] rounded-xl px-3 py-2">
               {isEn
                 ? 'Transfers between accounts, goal deposits, and credit card bill payments never count as income or expense.'
                 : 'Transferências entre contas, aportes em caixinhas e pagamento de fatura de cartão não entram como receita nem como despesa.'}
@@ -748,14 +974,14 @@ export function TransactionModal({
               className={`space-y-1 ${type === 'transfer' ? 'sm:col-span-2' : ''}`}
             >
               <label className={labelCls}>Status</label>
-              <div className="grid grid-cols-2 gap-1 p-1 bg-[#F2F4F0] dark:bg-[#111710] rounded-xl h-10">
+              <div className="grid grid-cols-2 gap-1 p-1 bg-[#E8E0D1] dark:bg-[#111710] rounded-xl h-10">
                 <button
                   type="button"
                   onClick={() => setStatus('paid')}
                   className={`text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                     status === 'paid'
-                      ? 'bg-white dark:bg-[#1E2E1D] text-[#2E6F40] dark:text-[#6EE792] shadow-xs'
-                      : 'text-[#5A6357] dark:text-[#9BA896]'
+                      ? 'bg-[#FAF6EE] dark:bg-[#1E2E1D] text-[#2E6F40] dark:text-[#6EE792] shadow-xs'
+                      : 'text-[#625F53] dark:text-[#9BA896]'
                   }`}
                 >
                   {type === 'income'
@@ -771,8 +997,8 @@ export function TransactionModal({
                   onClick={() => setStatus('pending')}
                   className={`text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                     status === 'pending'
-                      ? 'bg-white dark:bg-[#332714] text-[#B45309] dark:text-[#FBBF24] shadow-xs'
-                      : 'text-[#5A6357] dark:text-[#9BA896]'
+                      ? 'bg-[#FAF6EE] dark:bg-[#332714] text-[#B45309] dark:text-[#FBBF24] shadow-xs'
+                      : 'text-[#625F53] dark:text-[#9BA896]'
                   }`}
                 >
                   {isEn ? 'Pending' : 'Pendente'}
@@ -799,19 +1025,19 @@ export function TransactionModal({
 
           {/* Parcelamento / Recorrência (apenas criação) */}
           {!editingTransaction && (
-            <div className="pt-2 border-t border-[#E2E5DF] dark:border-[#2A3528] space-y-3">
+            <div className="pt-2 border-t border-[#DFD6C5] dark:border-[#2A3528] space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={labelCls}>
                   {isEn ? 'Repeat:' : 'Repetição:'}
                 </span>
-                <div className="inline-flex p-0.5 bg-[#F2F4F0] dark:bg-[#111710] rounded-lg text-xs">
+                <div className="inline-flex p-0.5 bg-[#E8E0D1] dark:bg-[#111710] rounded-lg text-xs">
                   <button
                     type="button"
                     onClick={() => setRepeatMode('none')}
                     className={`px-2.5 py-1 rounded-md cursor-pointer ${
                       repeatMode === 'none'
-                        ? 'bg-white dark:bg-[#2A3926] text-[#161B15] dark:text-[#EAF0E7] font-medium shadow-xs'
-                        : 'text-[#5A6357] dark:text-[#9BA896]'
+                        ? 'bg-[#FAF6EE] dark:bg-[#2A3926] text-[#1F211B] dark:text-[#EAF0E7] font-medium shadow-xs'
+                        : 'text-[#625F53] dark:text-[#9BA896]'
                     }`}
                   >
                     {isEn ? 'Once' : 'Única'}
@@ -822,8 +1048,8 @@ export function TransactionModal({
                       onClick={() => setRepeatMode('installment')}
                       className={`px-2.5 py-1 rounded-md cursor-pointer ${
                         repeatMode === 'installment'
-                          ? 'bg-white dark:bg-[#2A3926] text-[#161B15] dark:text-[#EAF0E7] font-medium shadow-xs'
-                          : 'text-[#5A6357] dark:text-[#9BA896]'
+                          ? 'bg-[#FAF6EE] dark:bg-[#2A3926] text-[#1F211B] dark:text-[#EAF0E7] font-medium shadow-xs'
+                          : 'text-[#625F53] dark:text-[#9BA896]'
                       }`}
                     >
                       {isEn ? 'Installments' : 'Parcelada'}
@@ -834,8 +1060,8 @@ export function TransactionModal({
                     onClick={() => setRepeatMode('recurrence')}
                     className={`px-2.5 py-1 rounded-md cursor-pointer ${
                       repeatMode === 'recurrence'
-                        ? 'bg-white dark:bg-[#2A3926] text-[#161B15] dark:text-[#EAF0E7] font-medium shadow-xs'
-                        : 'text-[#5A6357] dark:text-[#9BA896]'
+                        ? 'bg-[#FAF6EE] dark:bg-[#2A3926] text-[#1F211B] dark:text-[#EAF0E7] font-medium shadow-xs'
+                        : 'text-[#625F53] dark:text-[#9BA896]'
                     }`}
                   >
                     {isEn ? 'Fixed monthly' : 'Mensal fixa'}
@@ -844,7 +1070,7 @@ export function TransactionModal({
               </div>
 
               {repeatMode === 'installment' && (
-                <div className="bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl p-3.5 space-y-2.5">
+                <div className="bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
                     <label htmlFor="tx-installments" className={labelCls}>
                       {isEn ? 'Number of installments' : 'Número de parcelas'}
@@ -860,11 +1086,11 @@ export function TransactionModal({
                           Math.min(60, Math.max(2, Number(e.target.value) || 2))
                         )
                       }
-                      className="w-20 h-9 px-2.5 text-sm font-mono text-center bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2F3B2D] text-[#161B15] dark:text-[#EAF0E7] rounded-lg"
+                      className="w-20 h-9 px-2.5 text-sm font-mono text-center bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] text-[#1F211B] dark:text-[#EAF0E7] rounded-lg"
                     />
                   </div>
                   {installmentPreview.length > 0 && (
-                    <p className="text-[11px] text-[#5A6357] dark:text-[#9BA896] tabular-nums">
+                    <p className="text-[11px] text-[#625F53] dark:text-[#9BA896] tabular-nums">
                       {isEn ? 'Exact split: ' : 'Divisão exata: '}
                       {installmentPreview.slice(0, 4).map((c, idx) => (
                         <span key={idx}>
@@ -882,7 +1108,7 @@ export function TransactionModal({
                         </span>
                       )}{' '}
                       ={' '}
-                      <span className="font-mono font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+                      <span className="font-mono font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
                         {formatCentsBRL(
                           installmentPreview.reduce((s, v) => s + v, 0)
                         )}
@@ -893,11 +1119,11 @@ export function TransactionModal({
               )}
 
               {repeatMode === 'recurrence' && (
-                <div className="bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label
                       htmlFor="rec-max"
-                      className="block text-[11px] font-medium text-[#161B15] dark:text-[#EAF0E7]"
+                      className="block text-[11px] font-medium text-[#1F211B] dark:text-[#EAF0E7]"
                     >
                       {isEn ? 'Max occurrences' : 'Limite de ocorrências'}
                     </label>
@@ -916,13 +1142,13 @@ export function TransactionModal({
                           )
                         )
                       }
-                      className="w-full h-9 px-3 text-xs font-mono bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2F3B2D] text-[#161B15] dark:text-[#EAF0E7] rounded-lg disabled:opacity-50"
+                      className="w-full h-9 px-3 text-xs font-mono bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] text-[#1F211B] dark:text-[#EAF0E7] rounded-lg disabled:opacity-50"
                     />
                   </div>
                   <div className="space-y-1">
                     <label
                       htmlFor="rec-end"
-                      className="block text-[11px] font-medium text-[#161B15] dark:text-[#EAF0E7]"
+                      className="block text-[11px] font-medium text-[#1F211B] dark:text-[#EAF0E7]"
                     >
                       {isEn ? 'Or end date (optional)' : 'Ou data final (opcional)'}
                     </label>
@@ -931,10 +1157,10 @@ export function TransactionModal({
                       type="date"
                       value={recEndDate}
                       onChange={(e) => setRecEndDate(e.target.value)}
-                      className="w-full h-9 px-3 text-xs font-mono bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2F3B2D] text-[#161B15] dark:text-[#EAF0E7] rounded-lg"
+                      className="w-full h-9 px-3 text-xs font-mono bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] text-[#1F211B] dark:text-[#EAF0E7] rounded-lg"
                     />
                   </div>
-                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5A6357] dark:text-[#9BA896]">
+                  <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#625F53] dark:text-[#9BA896]">
                     <span>
                       {isEn ? 'Competence month:' : 'Competência de cada ocorrência:'}
                     </span>
@@ -944,7 +1170,7 @@ export function TransactionModal({
                       onChange={(e) =>
                         setRecCompetenceOffset(Number(e.target.value))
                       }
-                      className="h-8 px-2 bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-lg text-xs text-[#161B15] dark:text-[#EAF0E7]"
+                      className="h-8 px-2 bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-lg text-xs text-[#1F211B] dark:text-[#EAF0E7]"
                     >
                       <option value={0}>
                         {isEn ? 'Same month' : 'Mesmo mês da data real'}
@@ -963,7 +1189,7 @@ export function TransactionModal({
 
           {/* Escopo ao editar série */}
           {isPartOfSeries && (
-            <div className="bg-[#EEF2EC] dark:bg-[#22301E] border border-[#C8D4C2] dark:border-[#3A4D35] rounded-xl p-3.5 space-y-2">
+            <div className="bg-[#E8EDE2] dark:bg-[#22301E] border border-[#C3CEB8] dark:border-[#3A4D35] rounded-xl p-3.5 space-y-2">
               <p className="text-xs font-medium text-[#23331E] dark:text-[#D5E6CE]">
                 {editingTransaction?.installment_group_id
                   ? isEn
@@ -973,7 +1199,7 @@ export function TransactionModal({
                     ? 'Part of a monthly recurrence. Apply change to:'
                     : 'Este lançamento faz parte de uma recorrência mensal. Aplicar alteração em:'}
               </p>
-              <div className="flex flex-wrap gap-3 text-xs text-[#161B15] dark:text-[#EAF0E7]">
+              <div className="flex flex-wrap gap-3 text-xs text-[#1F211B] dark:text-[#EAF0E7]">
                 <label className="inline-flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="radio"
@@ -1022,7 +1248,7 @@ export function TransactionModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={isEn ? 'Additional details...' : 'Detalhes adicionais...'}
-              className="w-full px-3 py-2 text-sm bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl text-[#161B15] dark:text-[#EAF0E7] placeholder:text-[#8A9386] dark:placeholder:text-[#6B7767] focus:bg-white dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none resize-none"
+              className="w-full px-3 py-2 text-sm bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl text-[#1F211B] dark:text-[#EAF0E7] placeholder:text-[#867F70] dark:placeholder:text-[#6B7767] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none resize-none"
             />
           </div>
 
@@ -1037,11 +1263,11 @@ export function TransactionModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-[#E2E5DF] dark:border-[#2A3528] bg-[#F9FAF8] dark:bg-[#131912] flex items-center justify-end gap-2.5">
+        <div className="px-5 py-3.5 border-t border-[#DFD6C5] dark:border-[#2A3528] bg-[#F3EDE2] dark:bg-[#131912] flex items-center justify-end gap-2.5">
           <button
             type="button"
-            onClick={onClose}
-            className="h-10 px-4 text-xs font-medium text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-white rounded-xl cursor-pointer"
+            onClick={handleCancelAndClose}
+            className="h-10 px-4 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-xl cursor-pointer"
           >
             {isEn ? 'Cancel' : 'Cancelar'}
           </button>

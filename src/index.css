@@ -9,15 +9,15 @@
   --color-moss: #3F5A36;
   --color-moss-hover: #31472A;
   --color-moss-deep: #23331E;
-  --color-moss-soft: #EEF2EC;
-  --color-moss-border: #C8D4C2;
+  --color-moss-soft: #E8EDE2;
+  --color-moss-border: #C3CEB8;
 
-  /* Neutros harmonizados (<3% saturação) */
-  --color-canvas: #F6F7F5;
-  --color-surface: #FFFFFF;
-  --color-hairline: #E2E5DF;
-  --color-ink: #161B15;
-  --color-ink-muted: #5A6357;
+  /* Neutros creme quentes */
+  --color-canvas: #F3EDE2;
+  --color-surface: #FAF6EE;
+  --color-hairline: #DFD6C5;
+  --color-ink: #1F211B;
+  --color-ink-muted: #625F53;
 
   /* Semânticos */
   --color-income: #2E6F40;
@@ -29,8 +29,8 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #F6F7F5;
-    color: #161B15;
+    background-color: #F3EDE2;
+    color: #1F211B;
   }
 
   html.dark {
@@ -61,7 +61,7 @@
 }
 
 .table-scroll::-webkit-scrollbar-thumb {
-  background-color: #C8CEC5;
+  background-color: #CBBFA8;
   border-radius: 9999px;
 }
 
@@ -70,7 +70,7 @@
 }
 
 .table-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: #9CA698;
+  background-color: #A89A82;
 }
 
 @keyframes vader-bob {

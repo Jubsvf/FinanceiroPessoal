@@ -5,6 +5,7 @@ import {
   Download,
   LogOut,
   Pause,
+  Pencil,
   Play,
   RotateCcw,
   Trash2,
@@ -41,9 +42,11 @@ import {
   MOSS_PALETTE_OPTIONS,
 } from '../utils/labels';
 import { formatCentsBRL, parseBRLToCents } from '../utils/money';
+import { ColorPalettePicker } from './ColorPalettePicker';
 
 interface MaisViewProps {
   lang: Language;
+  section: MoreSection;
   accounts: Account[];
   categories: Category[];
   recurrenceRules: RecurrenceRule[];
@@ -65,6 +68,10 @@ interface MaisViewProps {
     color: string;
     icon: string;
   }) => Promise<void>;
+  onUpdateCategory: (
+    id: string,
+    patch: { name: string; color: string; icon: string }
+  ) => Promise<void>;
   onArchiveCategory: (id: string, archive: boolean) => Promise<void>;
   onToggleRecurrence: (id: string, active: boolean) => Promise<void>;
   onDeleteRecurrence: (id: string) => Promise<void>;
@@ -74,16 +81,9 @@ interface MaisViewProps {
   onSignOut: () => Promise<void>;
 }
 
-const TAB_ORDER: MoreSection[] = [
-  'contas',
-  'categorias',
-  'recorrencias',
-  'backup',
-  'conta',
-];
-
 export function MaisView({
   lang,
+  section,
   accounts,
   categories,
   recurrenceRules,
@@ -94,6 +94,7 @@ export function MaisView({
   onCreateAccount,
   onArchiveAccount,
   onCreateCategory,
+  onUpdateCategory,
   onArchiveCategory,
   onToggleRecurrence,
   onDeleteRecurrence,
@@ -105,8 +106,6 @@ export function MaisView({
   const t = UI_TEXT[lang].more;
   const isEn = lang === 'en';
   const accountTypeLabels = ACCOUNT_TYPE_LABELS_I18N[lang];
-
-  const [section, setSection] = useState<MoreSection>('contas');
 
   // Form Contas
   const [accName, setAccName] = useState('');
@@ -121,6 +120,12 @@ export function MaisView({
   const [catColor, setCatColor] = useState(MOSS_PALETTE_OPTIONS[0]);
   const [catIcon, setCatIcon] = useState('Tag');
   const [catErr, setCatErr] = useState<string | null>(null);
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editCatName, setEditCatName] = useState('');
+  const [editCatColor, setEditCatColor] = useState(MOSS_PALETTE_OPTIONS[0]);
+  const [editCatIcon, setEditCatIcon] = useState('Tag');
+  const [editCatErr, setEditCatErr] = useState<string | null>(null);
+  const [savingEditCat, setSavingEditCat] = useState(false);
 
   // Importação Backup
   const [importPreview, setImportPreview] = useState<BackupImportPreview | null>(
@@ -199,6 +204,47 @@ export function MaisView({
     }
   };
 
+  const startEditCategory = (cat: Category) => {
+    setEditingCatId(cat.id);
+    setEditCatName(cat.name);
+    setEditCatColor(cat.color);
+    setEditCatIcon(cat.icon);
+    setEditCatErr(null);
+  };
+
+  const handleSaveEditCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingCatId) return;
+    setEditCatErr(null);
+    if (!editCatName.trim()) {
+      setEditCatErr(
+        isEn ? 'Enter a category name.' : 'Informe o nome da categoria.'
+      );
+      return;
+    }
+    setSavingEditCat(true);
+    try {
+      await onUpdateCategory(editingCatId, {
+        name: editCatName.trim(),
+        color: editCatColor,
+        icon: editCatIcon,
+      });
+      setEditingCatId(null);
+    } catch (err) {
+      setEditCatErr(
+        extractErrorMessage(
+          err,
+          isEn
+            ? 'Could not update category.'
+            : 'Erro ao atualizar categoria.',
+          lang
+        )
+      );
+    } finally {
+      setSavingEditCat(false);
+    }
+  };
+
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     setImportError(null);
     setImportPreview(null);
@@ -266,39 +312,21 @@ export function MaisView({
 
   const SelectedCatIcon = getCategoryIcon(catIcon);
   const inputCls =
-    'h-10 px-3 text-sm bg-[#F6F7F5] dark:bg-[#111710] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl text-[#161B15] dark:text-[#EAF0E7] placeholder:text-[#8A9386] dark:placeholder:text-[#6B7767] focus:bg-white dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none';
+    'h-10 px-3 text-sm bg-[#EFE9DC] dark:bg-[#111710] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl text-[#1F211B] dark:text-[#EAF0E7] placeholder:text-[#867F70] dark:placeholder:text-[#6B7767] focus:bg-[#FAF6EE] dark:focus:bg-[#171E16] focus:border-[#3F5A36] dark:focus:border-[#6EA861] focus:outline-none';
 
   return (
     <div className="space-y-5 max-w-4xl">
-      {/* Navegação interna */}
-      <div className="flex items-center gap-1 p-1 bg-[#EAECE7] dark:bg-[#1C241B] rounded-xl overflow-x-auto table-scroll">
-        {TAB_ORDER.map((id) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setSection(id)}
-            className={`px-3.5 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              section === id
-                ? 'bg-white dark:bg-[#2A3926] text-[#161B15] dark:text-[#EAF0E7] shadow-xs'
-                : 'text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7]'
-            }`}
-          >
-            {t[id]}
-          </button>
-        ))}
-      </div>
-
       {/* CONTAS */}
       {section === 'contas' && (
         <div className="space-y-4">
           <form
             onSubmit={handleAddAccount}
-            className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl p-5 space-y-3"
+            className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 space-y-3"
           >
-            <h3 className="text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+            <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
               {t.newAccount}
             </h3>
-            <p className="text-xs text-[#5A6357] dark:text-[#9BA896]">
+            <p className="text-xs text-[#625F53] dark:text-[#9BA896]">
               {t.accountHint}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -332,31 +360,20 @@ export function MaisView({
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-[#5A6357] dark:text-[#9BA896]">
-                  {t.color}
-                </span>
-                {MOSS_PALETTE_OPTIONS.slice(0, 6).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setAccColor(c)}
-                    className={`h-5 w-5 rounded-full cursor-pointer ${
-                      accColor === c
-                        ? 'ring-2 ring-offset-2 ring-[#3F5A36] dark:ring-offset-[#171E16]'
-                        : ''
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
+            <div className="pt-1 space-y-3">
+              <ColorPalettePicker
+                lang={lang}
+                value={accColor}
+                onChange={setAccColor}
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-lg cursor-pointer"
+                >
+                  {t.addAccount}
+                </button>
               </div>
-              <button
-                type="submit"
-                className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-lg cursor-pointer"
-              >
-                {t.addAccount}
-              </button>
             </div>
             {accErr && (
               <p className="text-xs text-[#B91C1C] dark:text-[#F87171]">
@@ -365,9 +382,9 @@ export function MaisView({
             )}
           </form>
 
-          <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl divide-y divide-[#EEF0EC] dark:divide-[#242E22]">
+          <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl divide-y divide-[#E8E0D1] dark:divide-[#242E22]">
             {accounts.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#5A6357] dark:text-[#9BA896]">
+              <div className="p-8 text-center text-sm text-[#625F53] dark:text-[#9BA896]">
                 {isEn
                   ? 'No accounts yet. Create one above to start logging.'
                   : 'Nenhuma conta cadastrada. Crie uma acima para começar.'}
@@ -385,26 +402,26 @@ export function MaisView({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span
-                          className="h-2.5 w-2.5 rounded-xs shrink-0"
+                          className="h-3 w-3 rounded-sm shrink-0 border border-black/10"
                           style={{ backgroundColor: acc.color }}
                           aria-hidden="true"
                         />
-                        <p className="text-sm font-medium text-[#161B15] dark:text-[#EAF0E7] truncate">
+                        <p className="text-sm font-medium text-[#1F211B] dark:text-[#EAF0E7] truncate">
                           {acc.name}
                         </p>
                         {acc.archived_at && (
-                          <span className="text-[11px] text-[#5A6357] dark:text-[#9BA896]">
+                          <span className="text-[11px] text-[#625F53] dark:text-[#9BA896]">
                             · {t.archived}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-[#5A6357] dark:text-[#9BA896] mt-0.5">
+                      <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-0.5">
                         {accountTypeLabels[acc.type]}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-4 shrink-0">
-                      <span className="font-mono text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7] tabular-nums">
+                      <span className="font-mono text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7] tabular-nums">
                         {formatCentsBRL(bal)}
                       </span>
                       <button
@@ -421,7 +438,7 @@ export function MaisView({
                               ? 'Archive account'
                               : 'Arquivar conta'
                         }
-                        className="p-1.5 text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7] rounded-lg cursor-pointer"
+                        className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] rounded-lg cursor-pointer"
                       >
                         <Archive className="h-4 w-4" />
                       </button>
@@ -439,9 +456,9 @@ export function MaisView({
         <div className="space-y-4">
           <form
             onSubmit={handleAddCategory}
-            className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl p-5 space-y-3"
+            className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 space-y-3"
           >
-            <h3 className="text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+            <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
               {t.newCategory}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -464,7 +481,7 @@ export function MaisView({
               </select>
               <div className="flex items-center gap-2">
                 <span
-                  className="h-10 w-10 shrink-0 rounded-xl border border-[#E2E5DF] dark:border-[#2F3B2D] bg-[#F6F7F5] dark:bg-[#111710] flex items-center justify-center"
+                  className="h-10 w-10 shrink-0 rounded-xl border border-[#DFD6C5] dark:border-[#2F3B2D] bg-[#EFE9DC] dark:bg-[#111710] flex items-center justify-center"
                   aria-hidden="true"
                 >
                   <SelectedCatIcon
@@ -486,31 +503,20 @@ export function MaisView({
                 </select>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-[#5A6357] dark:text-[#9BA896]">
-                  {t.color}
-                </span>
-                {MOSS_PALETTE_OPTIONS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCatColor(c)}
-                    className={`h-5 w-5 rounded-full cursor-pointer ${
-                      catColor === c
-                        ? 'ring-2 ring-offset-2 ring-[#3F5A36] dark:ring-offset-[#171E16]'
-                        : ''
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
+            <div className="pt-1 space-y-3">
+              <ColorPalettePicker
+                lang={lang}
+                value={catColor}
+                onChange={setCatColor}
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-lg cursor-pointer"
+                >
+                  {t.addCategory}
+                </button>
               </div>
-              <button
-                type="submit"
-                className="h-9 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] rounded-lg cursor-pointer"
-              >
-                {t.addCategory}
-              </button>
             </div>
             {catErr && (
               <p className="text-xs text-[#B91C1C] dark:text-[#F87171]">
@@ -519,9 +525,9 @@ export function MaisView({
             )}
           </form>
 
-          <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl divide-y divide-[#EEF0EC] dark:divide-[#242E22]">
+          <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl divide-y divide-[#E8E0D1] dark:divide-[#242E22]">
             {categories.length === 0 ? (
-              <div className="p-8 text-center text-sm text-[#5A6357] dark:text-[#9BA896]">
+              <div className="p-8 text-center text-sm text-[#625F53] dark:text-[#9BA896]">
                 {isEn
                   ? 'No categories yet.'
                   : 'Nenhuma categoria cadastrada.'}
@@ -529,6 +535,84 @@ export function MaisView({
             ) : (
               categories.map((cat) => {
                 const Icon = getCategoryIcon(cat.icon);
+                const isEditing = editingCatId === cat.id;
+                if (isEditing) {
+                  const EditIcon = getCategoryIcon(editCatIcon);
+                  return (
+                    <form
+                      key={cat.id}
+                      onSubmit={handleSaveEditCategory}
+                      className="p-4 sm:p-5 space-y-3 bg-[#F3EDE2]/70 dark:bg-[#131912]"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input
+                          type="text"
+                          required
+                          value={editCatName}
+                          onChange={(e) => setEditCatName(e.target.value)}
+                          placeholder={t.categoryNamePlaceholder}
+                          className={inputCls}
+                        />
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-10 w-10 shrink-0 rounded-xl border border-[#DFD6C5] dark:border-[#2F3B2D] bg-[#FAF6EE] dark:bg-[#111710] flex items-center justify-center"
+                            aria-hidden="true"
+                          >
+                            <EditIcon
+                              className="h-4 w-4"
+                              style={{ color: editCatColor }}
+                            />
+                          </span>
+                          <select
+                            aria-label={t.iconLabel}
+                            value={editCatIcon}
+                            onChange={(e) => setEditCatIcon(e.target.value)}
+                            className={`${inputCls} flex-1 min-w-0`}
+                          >
+                            {ICON_OPTIONS.map((name) => (
+                              <option key={name} value={name}>
+                                {getIconLabel(name, lang)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      <ColorPalettePicker
+                        lang={lang}
+                        value={editCatColor}
+                        onChange={setEditCatColor}
+                      />
+                      {editCatErr && (
+                        <p className="text-xs text-[#B91C1C] dark:text-[#F87171]">
+                          {editCatErr}
+                        </p>
+                      )}
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingCatId(null)}
+                          className="h-8 px-3 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white cursor-pointer"
+                        >
+                          {t.cancel}
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingEditCat}
+                          className="h-8 px-4 text-xs font-medium text-white bg-[#3F5A36] hover:bg-[#31472A] disabled:opacity-50 rounded-lg cursor-pointer"
+                        >
+                          {savingEditCat
+                            ? isEn
+                              ? 'Saving...'
+                              : 'Salvando...'
+                            : isEn
+                              ? 'Save'
+                              : 'Salvar'}
+                        </button>
+                      </div>
+                    </form>
+                  );
+                }
+
                 return (
                   <div
                     key={cat.id}
@@ -536,29 +620,56 @@ export function MaisView({
                       cat.archived_at ? 'opacity-50' : ''
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon
-                        className="h-4 w-4 shrink-0"
-                        style={{ color: cat.color }}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="h-8 w-8 rounded-lg shrink-0 flex items-center justify-center border border-black/10 dark:border-white/10"
+                        style={{ backgroundColor: `${cat.color}22` }}
                         aria-hidden="true"
-                      />
-                      <span className="text-sm font-medium text-[#161B15] dark:text-[#EAF0E7] truncate">
-                        {cat.name}
+                      >
+                        <Icon
+                          className="h-4 w-4"
+                          style={{ color: cat.color }}
+                        />
                       </span>
-                      <span className="text-xs text-[#5A6357] dark:text-[#9BA896]">
-                        · {cat.kind === 'income' ? t.incomeOpt : t.expenseOpt}
-                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-medium text-[#1F211B] dark:text-[#EAF0E7] truncate">
+                            {cat.name}
+                          </span>
+                          <span className="text-xs text-[#625F53] dark:text-[#9BA896]">
+                            · {cat.kind === 'income' ? t.incomeOpt : t.expenseOpt}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-0.5">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full border border-black/15 shrink-0"
+                            style={{ backgroundColor: cat.color }}
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono text-[10px] uppercase text-[#625F53] dark:text-[#9BA896]">
+                            {cat.color}
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="hidden sm:inline text-[11px] text-[#7C8579] dark:text-[#7A8775]">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="hidden sm:inline text-[11px] text-[#7A7566] dark:text-[#7A8775] mr-1">
                         {getIconLabel(cat.icon, lang)}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => startEditCategory(cat)}
+                        className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#3F5A36] dark:hover:text-[#86C976] rounded-lg cursor-pointer"
+                        aria-label={isEn ? `Edit ${cat.name}` : `Editar ${cat.name}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() =>
                           void onArchiveCategory(cat.id, !cat.archived_at)
                         }
-                        className="p-1.5 text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7] rounded-lg cursor-pointer"
+                        className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] rounded-lg cursor-pointer"
                         aria-label={
                           cat.archived_at
                             ? isEn
@@ -582,9 +693,9 @@ export function MaisView({
 
       {/* RECORRÊNCIAS */}
       {section === 'recorrencias' && (
-        <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl divide-y divide-[#EEF0EC] dark:divide-[#242E22]">
+        <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl divide-y divide-[#E8E0D1] dark:divide-[#242E22]">
           {recurrenceRules.length === 0 ? (
-            <div className="p-8 text-center text-sm text-[#5A6357] dark:text-[#9BA896]">
+            <div className="p-8 text-center text-sm text-[#625F53] dark:text-[#9BA896]">
               {t.noRecurrences}
             </div>
           ) : (
@@ -594,16 +705,16 @@ export function MaisView({
                 className="px-5 py-4 flex flex-wrap items-center justify-between gap-3"
               >
                 <div>
-                  <p className="text-sm font-medium text-[#161B15] dark:text-[#EAF0E7]">
+                  <p className="text-sm font-medium text-[#1F211B] dark:text-[#EAF0E7]">
                     {rule.description}
                     {!rule.active && (
-                      <span className="text-xs text-[#5A6357] dark:text-[#9BA896] font-normal">
+                      <span className="text-xs text-[#625F53] dark:text-[#9BA896] font-normal">
                         {' '}
                         · {t.paused}
                       </span>
                     )}
                   </p>
-                  <p className="text-xs text-[#5A6357] dark:text-[#9BA896] mt-0.5 tabular-nums">
+                  <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-0.5 tabular-nums">
                     {isEn ? `Day ${rule.day_of_month}` : `Todo dia ${rule.day_of_month}`} ·{' '}
                     {isEn ? 'start' : 'início'} {formatISODateBR(rule.start_date)}
                     {rule.end_date
@@ -617,7 +728,7 @@ export function MaisView({
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-mono text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7] tabular-nums">
+                  <span className="font-mono text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7] tabular-nums">
                     {formatCentsBRL(rule.amount_cents)}
                   </span>
                   <button
@@ -632,7 +743,7 @@ export function MaisView({
                           ? 'Resume rule'
                           : 'Reativar regra'
                     }
-                    className="p-1.5 text-[#5A6357] dark:text-[#9BA896] hover:text-[#3F5A36] dark:hover:text-[#86C976] rounded-lg cursor-pointer"
+                    className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#3F5A36] dark:hover:text-[#86C976] rounded-lg cursor-pointer"
                   >
                     {rule.active ? (
                       <Pause className="h-4 w-4" />
@@ -646,7 +757,7 @@ export function MaisView({
                     aria-label={
                       isEn ? 'Delete recurrence rule' : 'Remover regra de recorrência'
                     }
-                    className="p-1.5 text-[#5A6357] dark:text-[#9BA896] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
+                    className="p-1.5 text-[#625F53] dark:text-[#9BA896] hover:text-[#B91C1C] dark:hover:text-[#F87171] rounded-lg cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -660,12 +771,12 @@ export function MaisView({
       {/* BACKUP + LIMPAR DADOS */}
       {section === 'backup' && (
         <div className="space-y-4">
-          <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl p-5 space-y-4">
+          <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+              <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
                 {t.exportTitle}
               </h3>
-              <p className="text-xs text-[#5A6357] dark:text-[#9BA896] mt-1">
+              <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-1">
                 {t.exportDesc}
               </p>
             </div>
@@ -695,7 +806,7 @@ export function MaisView({
                     'completo'
                   )
                 }
-                className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-medium text-[#23331E] dark:text-[#D5E6CE] bg-[#EEF2EC] dark:bg-[#22301E] hover:bg-[#E1E8DD] dark:hover:bg-[#2D3E28] rounded-xl cursor-pointer"
+                className="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-medium text-[#23331E] dark:text-[#D5E6CE] bg-[#E8EDE2] dark:bg-[#22301E] hover:bg-[#DCE3D4] dark:hover:bg-[#2D3E28] rounded-xl cursor-pointer"
               >
                 <Download className="h-4 w-4" />
                 {t.exportCsv}
@@ -703,17 +814,17 @@ export function MaisView({
             </div>
           </section>
 
-          <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl p-5 space-y-4">
+          <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+              <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
                 {t.importTitle}
               </h3>
-              <p className="text-xs text-[#5A6357] dark:text-[#9BA896] mt-1">
+              <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-1">
                 {t.importDesc}
               </p>
             </div>
 
-            <label className="inline-flex items-center gap-2 h-10 px-4 text-xs font-medium text-[#161B15] dark:text-[#EAF0E7] bg-[#F6F7F5] dark:bg-[#111710] hover:bg-[#E9ECE7] dark:hover:bg-[#1E271C] border border-[#E2E5DF] dark:border-[#2F3B2D] rounded-xl cursor-pointer">
+            <label className="inline-flex items-center gap-2 h-10 px-4 text-xs font-medium text-[#1F211B] dark:text-[#EAF0E7] bg-[#EFE9DC] dark:bg-[#111710] hover:bg-[#E5DCCB] dark:hover:bg-[#1E271C] border border-[#DFD6C5] dark:border-[#2F3B2D] rounded-xl cursor-pointer">
               <Upload className="h-4 w-4" />
               {t.selectFile}
               <input
@@ -734,7 +845,7 @@ export function MaisView({
             )}
 
             {importPreview && (
-              <div className="bg-[#EEF2EC] dark:bg-[#22301E] border border-[#C8D4C2] dark:border-[#3A4D35] rounded-xl p-4 space-y-3">
+              <div className="bg-[#E8EDE2] dark:bg-[#22301E] border border-[#C3CEB8] dark:border-[#3A4D35] rounded-xl p-4 space-y-3">
                 <p className="text-xs font-semibold text-[#23331E] dark:text-[#D5E6CE]">
                   {isEn ? 'Backup preview' : 'Prévia do backup'} (
                   {importPreview.format.toUpperCase()})
@@ -775,7 +886,7 @@ export function MaisView({
                   <button
                     type="button"
                     onClick={() => setImportPreview(null)}
-                    className="h-9 px-3 text-xs font-medium text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-[#EAF0E7] cursor-pointer"
+                    className="h-9 px-3 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-[#EAF0E7] cursor-pointer"
                   >
                     {t.cancel}
                   </button>
@@ -785,7 +896,7 @@ export function MaisView({
           </section>
 
           {/* Limpar dados */}
-          <section className="bg-white dark:bg-[#171E16] border border-red-200/80 dark:border-red-900/50 rounded-xl p-5 space-y-3">
+          <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-red-200/80 dark:border-red-900/50 rounded-xl p-5 space-y-3">
             <div className="flex items-start gap-3">
               <AlertTriangle
                 className="h-4 w-4 text-[#B91C1C] dark:text-[#F87171] shrink-0 mt-0.5"
@@ -795,7 +906,7 @@ export function MaisView({
                 <h3 className="text-sm font-semibold text-[#B91C1C] dark:text-[#F87171]">
                   {t.clearTitle}
                 </h3>
-                <p className="text-xs text-[#5A6357] dark:text-[#9BA896] mt-1 leading-relaxed">
+                <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-1 leading-relaxed">
                   {t.clearDesc}
                 </p>
               </div>
@@ -819,14 +930,14 @@ export function MaisView({
       {/* CONTA & MODO */}
       {section === 'conta' && (
         <div className="space-y-4">
-          <section className="bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-xl p-5 space-y-4">
+          <section className="bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-xl p-5 space-y-4">
             {isDemo ? (
               <>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+                  <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
                     {t.demoTitle}
                   </h3>
-                  <p className="text-xs text-[#5A6357] dark:text-[#9BA896] mt-1 leading-relaxed">
+                  <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-1 leading-relaxed">
                     {t.demoDesc}
                   </p>
                 </div>
@@ -834,7 +945,7 @@ export function MaisView({
                   <button
                     type="button"
                     onClick={onResetDemo}
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#5A6357] dark:text-[#EAF0E7] bg-[#F6F7F5] dark:bg-[#111710] hover:bg-[#E9ECE7] dark:hover:bg-[#232D21] rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium text-[#625F53] dark:text-[#EAF0E7] bg-[#EFE9DC] dark:bg-[#111710] hover:bg-[#E5DCCB] dark:hover:bg-[#232D21] rounded-lg cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     {t.restoreDemo}
@@ -856,12 +967,12 @@ export function MaisView({
             ) : (
               <>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#161B15] dark:text-[#EAF0E7]">
+                  <h3 className="text-sm font-semibold text-[#1F211B] dark:text-[#EAF0E7]">
                     {t.supabaseConnected}
                   </h3>
-                  <p className="text-xs text-[#5A6357] dark:text-[#9BA896] mt-1">
+                  <p className="text-xs text-[#625F53] dark:text-[#9BA896] mt-1">
                     {t.activeSession}{' '}
-                    <span className="font-medium text-[#161B15] dark:text-[#EAF0E7]">
+                    <span className="font-medium text-[#1F211B] dark:text-[#EAF0E7]">
                       {userEmail}
                     </span>
                   </p>
@@ -907,8 +1018,8 @@ export function MaisView({
             onClick={() => setClearModalOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 w-full max-w-md bg-white dark:bg-[#171E16] border border-[#E2E5DF] dark:border-[#2A3528] rounded-2xl shadow-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#E2E5DF] dark:border-[#2A3528] flex items-center justify-between gap-3">
+          <div className="relative z-10 w-full max-w-md bg-[#FAF6EE] dark:bg-[#171E16] border border-[#DFD6C5] dark:border-[#2A3528] rounded-2xl shadow-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#DFD6C5] dark:border-[#2A3528] flex items-center justify-between gap-3">
               <h2
                 id="clear-data-title"
                 className="text-base font-semibold text-[#B91C1C] dark:text-[#F87171]"
@@ -919,7 +1030,7 @@ export function MaisView({
                 type="button"
                 onClick={() => setClearModalOpen(false)}
                 aria-label={t.cancel}
-                className="p-1 text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-white rounded-lg cursor-pointer"
+                className="p-1 text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -927,7 +1038,7 @@ export function MaisView({
 
             <div className="px-5 py-4 space-y-4 text-xs">
               <div className="space-y-2">
-                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#E2E5DF] dark:border-[#2F3B2D] bg-[#F6F7F5] dark:bg-[#111710] cursor-pointer">
+                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#DFD6C5] dark:border-[#2F3B2D] bg-[#EFE9DC] dark:bg-[#111710] cursor-pointer">
                   <input
                     type="radio"
                     name="clear-scope"
@@ -935,7 +1046,7 @@ export function MaisView({
                     onChange={() => setClearMode('transactions')}
                     className="mt-0.5"
                   />
-                  <span className="text-[#161B15] dark:text-[#EAF0E7]">
+                  <span className="text-[#1F211B] dark:text-[#EAF0E7]">
                     {t.clearOnlyTx}
                   </span>
                 </label>
@@ -957,7 +1068,7 @@ export function MaisView({
               <div className="space-y-1.5">
                 <label
                   htmlFor="clear-confirm-input"
-                  className="block font-medium text-[#161B15] dark:text-[#EAF0E7]"
+                  className="block font-medium text-[#1F211B] dark:text-[#EAF0E7]"
                 >
                   {t.clearTypeHint}
                 </label>
@@ -979,11 +1090,11 @@ export function MaisView({
               )}
             </div>
 
-            <div className="px-5 py-3.5 border-t border-[#E2E5DF] dark:border-[#2A3528] bg-[#F9FAF8] dark:bg-[#131912] flex items-center justify-end gap-2.5">
+            <div className="px-5 py-3.5 border-t border-[#DFD6C5] dark:border-[#2A3528] bg-[#F3EDE2] dark:bg-[#131912] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setClearModalOpen(false)}
-                className="h-9 px-4 text-xs font-medium text-[#5A6357] dark:text-[#9BA896] hover:text-[#161B15] dark:hover:text-white rounded-lg cursor-pointer"
+                className="h-9 px-4 text-xs font-medium text-[#625F53] dark:text-[#9BA896] hover:text-[#1F211B] dark:hover:text-white rounded-lg cursor-pointer"
               >
                 {t.cancel}
               </button>
