@@ -361,4 +361,27 @@ drop policy if exists "wishlist_delete_own" on public.wishlist_items;
 create policy "wishlist_delete_own" on public.wishlist_items
   for delete using (user_id = auth.uid());
 
+-- -----------------------------------------------------------------------------
+-- 7. Atualização aditiva: Garantir todas as colunas em recurrence_rules
+--    (Corrige tabelas criadas com versões antigas sem apagar dados existentes)
+-- -----------------------------------------------------------------------------
+alter table public.recurrence_rules
+  add column if not exists type text not null default 'expense',
+  add column if not exists description text not null default '',
+  add column if not exists amount_cents bigint not null default 1,
+  add column if not exists day_of_month integer not null default 1,
+  add column if not exists start_date date not null default current_date,
+  add column if not exists end_date date,
+  add column if not exists max_occurrences integer,
+  add column if not exists competence_offset_months integer not null default 0,
+  add column if not exists category_id uuid references public.categories(id) on delete set null,
+  add column if not exists account_id uuid references public.accounts(id) on delete restrict,
+  add column if not exists destination_account_id uuid references public.accounts(id) on delete restrict,
+  add column if not exists payment_method text not null default 'other',
+  add column if not exists notes text,
+  add column if not exists active boolean not null default true,
+  add column if not exists created_at timestamptz not null default timezone('utc', now()),
+  add column if not exists updated_at timestamptz not null default timezone('utc', now());
+
 notify pgrst, 'reload schema';
+
